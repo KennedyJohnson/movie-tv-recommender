@@ -43,7 +43,7 @@ const Rec = (() => {
     const v1 = new Float64Array(n), v2 = new Float64Array(n);
     const id1 = new Int32Array(n).fill(-1), id2 = new Int32Array(n).fill(-1);
     await Promise.all(rows.map(async (i, j) => {
-      const w = weights ? weights[j] : 1;
+      const w = weights[j];
       const sh = await shard(Math.floor(i / meta.shard));
       const r = i % meta.shard;
       for (let k = sh.indptr[r]; k < sh.indptr[r + 1]; k++) {
@@ -59,47 +59,7 @@ const Rec = (() => {
     return scores;
   }
 
-  function top(scores, n, keep) {
-    return [...scores.keys()].filter((i) => Number.isFinite(scores[i]) && keep(i))
-      .sort((a, b) => scores[b] - scores[a]).slice(0, n);
-  }
-
   return {
-    async popular(n, genre, offset) {
-      await init();
-      return movies.filter((m) => !genre || m.genres.includes(genre)).slice(offset, offset + n);
-    },
-    async search(q, n) {
-      await init();
-      q = q.toLowerCase().trim();
-      return movies.filter((m) => m.title.toLowerCase().includes(q))
-        .sort((a, b) => (!a.title.toLowerCase().startsWith(q)) - (!b.title.toLowerCase().startsWith(q)) || b.n - a.n)
-        .slice(0, n);
-    },
-    // Returns the full ranking (best first) so the caller can filter client side.
-    // Already-rated movies stay in the list with a score; the caller decides whether to hide them.
-    // Each item gets `because`: up to two rated titles that pushed it up the most.
-    async recommend(rated, n = Infinity) {
-      await init();
-      const known = Object.entries(rated).map(([id, r]) => [index.get(+id), r]).filter(([i]) => i !== undefined);
-      if (!known.length) return this.popular(n, null, 0);
-      if (!known.some(([, r]) => r >= meta.min_rating)) return [];
-      // weight each rated movie by (stars - 3)^3: 4/2 stars nudge similar movies (+/-1), 5/1 stars move them hard (+/-8)
-      const used = known.filter(([, r]) => r !== NEUTRAL);
-      const scores = await scoreRows(used.map(([i]) => i), used.map(([, r]) => (r - NEUTRAL) ** 3));
-      const [first, second] = scores.because;
-      return top(scores, n, () => true).map((i) => {
-        const because = [first[i], second[i]].filter((b) => b >= 0).map((b) => movies[b].title);
-        return { ...movies[i], because };
-      });
-    },
-    async similar(id, n) {
-      await init();
-      const i = index.get(id);
-      const sims = await scoreRows([i]);
-      sims[i] = -Infinity;
-      return top(sims, n, () => true).map((j) => ({ ...movies[j], similarity: Math.round(sims[j] * 1000) / 1000 }));
-    },
     // Raw EASE scores over the whole catalog (aligned with catalog()), for blending with TV.
     // null when no rating moves the scores. scores.because = [firstIdx, secondIdx], -1 when unset.
     async scores(rated) {
@@ -110,7 +70,6 @@ const Rec = (() => {
       return scoreRows(used.map(([i]) => i), used.map(([, r]) => (r - NEUTRAL) ** 3));
     },
     minRating: 4, // meta.min_rating is 3.5; with whole stars a "like" is 4+
-    async updated() { await init(); return meta.updated; },
     async catalog() { await init(); return movies; },
   };
 })();
