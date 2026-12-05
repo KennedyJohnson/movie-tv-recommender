@@ -116,6 +116,13 @@ def tokens(meta, year):
     }
 
 
+def l2_normalize(X):
+    """Scale each row to unit length (all-zero rows stay zero)."""
+    norms = np.sqrt(X.multiply(X).sum(axis=1)).A.ravel()
+    norms[norms == 0] = 1
+    return sparse.diags(1 / norms) @ X
+
+
 def tfidf(docs, n_rows, max_df=1.0):
     """Rows of token lists -> L2-normalized TF-IDF matrix. Tokens seen once can't link two titles."""
     df = Counter(t for doc in docs for t in set(doc))
@@ -127,19 +134,14 @@ def tfidf(docs, n_rows, max_df=1.0):
                 rows.append(i)
                 cols.append(vocab[t])
                 vals.append((1 + math.log(c)) * (math.log((n_rows + 1) / (df[t] + 1)) + 1))
-    X = sparse.csr_matrix((vals, (rows, cols)), shape=(n_rows, max(len(vocab), 1)), dtype=np.float32)
-    norms = np.sqrt(X.multiply(X).sum(axis=1)).A.ravel()
-    norms[norms == 0] = 1
-    return sparse.diags(1 / norms) @ X
+    return l2_normalize(sparse.csr_matrix((vals, (rows, cols)), shape=(n_rows, max(len(vocab), 1)), dtype=np.float32))
 
 
 def features(metas, years):
     groups = [tokens(m, y) for m, y in zip(metas, years)]
     n = len(groups)
-    X = sparse.hstack([w * tfidf([g[name] for g in groups], n, MAX_DF.get(name, 1.0)) for name, w in GROUP_WEIGHTS.items()]).tocsr()
-    norms = np.sqrt(X.multiply(X).sum(axis=1)).A.ravel()
-    norms[norms == 0] = 1
-    return sparse.diags(1 / norms) @ X
+    return l2_normalize(sparse.hstack([w * tfidf([g[name] for g in groups], n, MAX_DF.get(name, 1.0))
+                                       for name, w in GROUP_WEIGHTS.items()]).tocsr())
 
 
 def top_k(S):
