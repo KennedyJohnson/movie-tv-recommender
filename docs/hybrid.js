@@ -63,12 +63,11 @@ const Hybrid = (() => {
     return loading;
   }
 
-  const catalogOf = (type) => (type === "tv" ? shows : movies);
   const ofKind = (kind) => (kind === "movie" ? movies : kind === "tv" ? shows : [...movies, ...shows]);
 
   // Content-bridge scores on the `to` side from ratings on the other side.
   function bridgeScores(rated, from) {
-    const src = catalogOf(from), dst = catalogOf(from === "movie" ? "tv" : "movie");
+    const src = ofKind(from), dst = ofKind(from === "movie" ? "tv" : "movie");
     const adj = from === "movie" ? bridge.adjM : bridge.adjT;
     const index = new Map(src.map((x, i) => [x.id, i]));
     const scores = new Float64Array(dst.length);
