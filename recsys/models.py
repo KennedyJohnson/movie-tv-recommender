@@ -1,8 +1,9 @@
 """Matrix factorization recommenders, implemented with numba.
 
-- FunkSVD ("SVDF" in recommenderlab): biased MF trained with SGD on explicit ratings.
+- FunkSVD ("SVDF" in recommenderlab): biased MF trained with SGD on explicit ratings
+  (Koren, Bell & Volinsky 2009).
 - PMF: probabilistic MF, i.e. unbiased MF with Gaussian priors (L2), trained with SGD
-  on mean-centered ratings.
+  on mean-centered ratings (Mnih & Salakhutdinov 2007).
 - ImplicitALS: Hu, Koren & Volinsky (2008) weighted MF on implicit interactions,
   solved with conjugate-gradient ALS (Takacs et al. 2011).
 - EASE: Steck (2019) closed-form item-item model; BPR: Rendle et al. (2009) pairwise ranking MF.
