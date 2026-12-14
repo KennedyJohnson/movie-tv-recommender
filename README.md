@@ -15,13 +15,13 @@ Latest MovieLens release: 33.8M ratings, filtered to 204,263 users and 23,426 mo
 | Model | RMSE ↓ | MAE ↓ | Precision@10 | Recall@10 | nDCG@10 | Catalog coverage |
 |---|---|---|---|---|---|---|
 | Popularity | – | – | 0.122 | 0.100 | 0.157 | 0.3% |
-| Bias baseline (μ + b_u + b_i) | 0.856 | 0.651 | 0.001 | 0.001 | 0.002 | 0.1% |
+| Bias baseline (μ + b_u + b_i) | 0.856 | 0.651 | 0.001 | 0.000 | 0.002 | 0.1% |
 | **SVDF (Funk SVD)** | **0.767** | **0.578** | 0.043 | 0.031 | 0.055 | 12.9% |
-| PMF | 0.797 | 0.605 | 0.037 | 0.028 | 0.045 | 19.8% |
+| PMF | 0.796 | 0.605 | 0.036 | 0.028 | 0.045 | 19.8% |
 | Implicit ALS (defaults) | – | – | 0.227 | 0.225 | 0.302 | 11.5% |
 | **Implicit ALS (tuned)** | – | – | 0.271 | 0.255 | 0.363 | 9.9% |
 | **EASE** | – | – | **0.306** | **0.276** | **0.408** | 9.4% |
-| BPR | – | – | 0.172 | 0.160 | 0.221 | 16.8% |
+| BPR | – | – | 0.172 | 0.160 | 0.220 | 16.8% |
 
 Raw numbers: [results/results.json](results/results.json).
 

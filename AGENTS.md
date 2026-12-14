@@ -19,7 +19,7 @@ Rate movies/TV → ranked recs. EASE model runs fully in the browser; no backend
 - `docs/data/movies.json` or `docs/data/tv.json` changes → rebuild `docs/data/bridge.bin` (`scripts/build_bridge.py`; its header has catalog checksums, a mismatched bridge is ignored by the site).
 - `POP_GAMMA` in `docs/hybrid.js` ↔ `scripts/build_bridge.py`.
 - Any change to a `docs/*.js` or `docs/style.css` → bump its `?v=N` in `docs/index.html`.
-- Model params live in `scripts/evaluate.py` `MODELS`; README results table ← `results/results.json`.
+- Model params live in `scripts/evaluate.py` `MODELS`; README results table ← `results/results.json` (`python scripts/check_docs.py` fails on drift; CI runs it).
 
 ## Site files
 - `docs/recommender.js` EASE (movies), `docs/tv.js` TV via TMDB rec links, `docs/hybrid.js` blends both + bridge (movie-only ratings ⇒ exactly the EASE ranking), `docs/app.js` UI.
