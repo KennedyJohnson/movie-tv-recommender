@@ -31,10 +31,20 @@ function poster(item) {
 
 function starRow(item, card, onRate) {
   const row = el("div", { class: "stars", role: "group", "aria-label": `Rate ${item.title}` });
-  const paint = () => [...row.children].forEach((b, i) => b.classList.toggle("on", i < (ratingOf(item) || 0)));
+  let hover = 0;
+  const paint = () => {
+    const current = ratingOf(item) || 0, shown = hover || current;
+    [...row.children].forEach((b, i) => {
+      b.classList.toggle("on", i < shown);
+      b.setAttribute("aria-pressed", String(current === i + 1));
+    });
+    row.setAttribute("aria-label", current ? `${item.title}: rated ${current} of 5 stars` : `Rate ${item.title}`);
+  };
   for (let s = 1; s <= 5; s++) {
-    row.append(el("button", {
+    const button = el("button", {
+      type: "button",
       "aria-label": `${s} star${s > 1 ? "s" : ""}`,
+      "aria-pressed": "false",
       onclick: () => {
         if (ratingOf(item) === s) delete ratings[item.id]; else ratings[item.id] = s;
         store.save();
@@ -43,7 +53,12 @@ function starRow(item, card, onRate) {
         updateBar();
         if (onRate) onRate();
       },
-    }, "★"));
+    }, "★");
+    button.addEventListener("mouseenter", () => { hover = s; paint(); });
+    button.addEventListener("mouseleave", () => { hover = 0; paint(); });
+    button.addEventListener("focus", () => { hover = s; paint(); });
+    button.addEventListener("blur", () => { hover = 0; paint(); });
+    row.append(button);
   }
   paint();
   return row;
@@ -54,7 +69,10 @@ function titleLink(item) {
   return el("a", { href: `https://www.imdb.com/title/${item.imdb}/`, target: "_blank", rel: "noopener noreferrer", title: "Open on IMDb" }, item.title);
 }
 
-const subLine = (item) => el("div", { class: "sub" }, [item.year, item.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · "));
+const subLine = (item) => {
+  const text = [item.year, item.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
+  return el("div", { class: "sub", title: text }, text);
+};
 
 function rateCard(item, onRate) {
   const card = el("article", { class: "card" + (isRated(item) ? " rated" : "") });
@@ -79,12 +97,14 @@ function recCard(item, i) {
   // Rating a recommendation removes it and re-ranks after a short pause (lets the user adjust the stars).
   const stars = starRow(item, card, () => { clearTimeout(recsTimer); recsTimer = setTimeout(() => loadRecs().catch(fail), 900); });
   stars.hidden = true;
-  const seen = el("button", { class: "link", onclick: () => { stars.hidden = false; seen.hidden = true; } }, "Seen it? Rate it");
+  const seen = el("button", { type: "button", class: "link", onclick: () => { stars.hidden = false; seen.hidden = true; } }, "Seen it? Rate it");
+  const actions = el("div", { class: "actions" },
+    seen, stars,
+    el("button", { type: "button", class: "link", onclick: () => showSimilar(item) }, "More like this →"));
   card.append(el("span", { class: "rank", "aria-hidden": "true" }, i + 1), poster(item), el("div", { class: "meta" },
     el("div", { class: "title" }, titleLink(item)), subLine(item),
     item.because?.length ? becauseLine(item.because) : null,
-    seen, stars,
-    el("button", { class: "link", onclick: () => showSimilar(item) }, "More like this →")));
+    actions));
   return card;
 }
 
@@ -141,12 +161,18 @@ async function loadRecs() {
   const request = ++recsRequest; // a slower, older request must not overwrite a newer one
   const n = ratedCount();
   if (n < MIN_RATINGS) {
-    $("recs-status").textContent = `Rate ${MIN_RATINGS - n} more ${MIN_RATINGS - n === 1 ? "title" : "titles"} to unlock recommendations.`;
+    const need = MIN_RATINGS - n;
+    $("recs-status").textContent = "";
+    $("recs-status").hidden = true;
+    $("recs-empty").hidden = false;
+    $("recs-empty-title").textContent = `Rate ${need} more ${need === 1 ? "title" : "titles"} to unlock recommendations.`;
     $("rec-grid").replaceChildren();
     $("recs-more").hidden = true;
     ranking = [];
     return;
   }
+  $("recs-empty").hidden = true;
+  $("recs-status").hidden = false;
   $("recs-status").textContent = "Finding movies for you…";
   const all = await Rec.recommend(ratings);
   if (request !== recsRequest) return;
@@ -164,6 +190,8 @@ function yearInput(id) {
 function renderRecs() {
   const n = ratedCount();
   if (n < MIN_RATINGS) return;
+  $("recs-empty").hidden = true;
+  $("recs-status").hidden = false;
   const genre = $("rec-genre").value, from = yearInput("year-min"), to = yearInput("year-max");
   const hideRated = $("hide-rated").checked;
   const yearBounded = from != null || to != null;
@@ -179,7 +207,7 @@ function renderRecs() {
     return;
   }
   const shown = matches.slice(0, recsLimit);
-  $("recs-status").textContent = `Ranked for you, best match first, based on your ${n} ratings. ${matches.length} ${matches.length === 1 ? "movie matches" : "movies match"} your filters.`;
+  $("recs-status").textContent = `Ranked for you, best match first, based on your ${n} ${n === 1 ? "rating" : "ratings"}. ${matches.length.toLocaleString("en-US")} ${matches.length === 1 ? "movie matches" : "movies match"} your filters.`;
   $("rec-grid").replaceChildren(...shown.map(recCard));
   $("recs-more").hidden = shown.length >= matches.length;
 }
@@ -310,7 +338,11 @@ async function showSimilar(item) {
 }
 
 function show(view) {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
+  document.querySelectorAll(".tab").forEach((t) => {
+    const active = t.dataset.view === view;
+    t.classList.toggle("active", active);
+    if (active) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+  });
   $("view-rate").hidden = view !== "rate";
   $("view-recs").hidden = view !== "recs";
   $("view-methods").hidden = view !== "methods";
@@ -322,6 +354,8 @@ function show(view) {
 
 function fail(err) {
   console.error(err);
+  $("recs-empty").hidden = true;
+  $("recs-status").hidden = false;
   $("recs-status").textContent = "Something went wrong loading recommendations. Try refreshing the page.";
 }
 
@@ -336,6 +370,7 @@ async function fillGenres() {
 
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.view)));
 $("go").addEventListener("click", () => show("recs"));
+$("recs-empty-go").addEventListener("click", () => show("rate"));
 $("more").addEventListener("click", () => loadRateGrid(false).catch(console.error));
 $("search").addEventListener("input", onSearch);
 for (const id of ["genre-filter", "sort"]) $(id).addEventListener("change", () => { $("search").value = ""; loadRateGrid(true).catch(console.error); });

@@ -7,14 +7,14 @@
   <meta name="description" content="Rate a few movies and get personalized recommendations from an EASE model trained on 33M MovieLens ratings, running in your browser.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bodoni+Moda:ital,wght@0,700;1,400&family=Chivo+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <header class="top">
     <div class="wrap top-inner">
       <h1>Movie Recommender</h1>
       <nav>
-        <button class="tab active" data-view="rate">Rate</button>
+        <button class="tab active" data-view="rate" aria-current="page">Rate</button>
         <button class="tab" data-view="recs">For you <span id="rated-count" class="pill">0</span></button>
         <button class="tab" data-view="methods">Methods</button>
       </nav>
@@ -27,19 +27,20 @@
         profile on the fly and ranks over 12,000 movies for you.</p>
       <details id="import" class="import">
         <summary>Import ratings from IMDb or Letterboxd</summary>
-        <p class="sub"><strong>IMDb</strong>: open Your Ratings, choose the ⋯ menu, then Export, and pick the CSV file.
+        <p><strong>IMDb</strong>: open Your Ratings, choose the ⋯ menu, then Export, and pick the CSV file.
           Your 1 to 10 ratings are halved, so 7/10 becomes 4 stars.</p>
-        <p class="sub"><strong>Letterboxd</strong> (films): export your data from settings, then pick <code>ratings.csv</code> from the zip.
+        <p><strong>Letterboxd</strong> (films): export your data from settings, then pick <code>ratings.csv</code> from the zip.
           Half-star ratings round to whole stars.</p>
-        <p class="sub">The file is read in your browser and never uploaded.</p>
+        <p>The file is read in your browser and never uploaded.</p>
         <input id="import-file" type="file" accept=".csv,text/csv" aria-label="IMDb or Letterboxd ratings CSV">
-        <p id="import-status" class="sub" role="status"></p>
+        <p id="import-status" role="status"></p>
       </details>
       <div class="controls">
-        <input id="search" type="search" placeholder="Search for a movie…" autocomplete="off">
+        <input id="search" type="search" placeholder="Search for a movie…" autocomplete="off" aria-label="Search movies">
         <select id="sort" aria-label="Movie order"><option value="random">Random</option><option value="popular">Popular</option></select>
         <select id="genre-filter" aria-label="Filter by genre"><option value="">All genres</option></select>
       </div>
+      <p class="hint">Pick a star to rate. Pick it again to clear.</p>
       <div id="rate-grid" class="grid"></div>
       <button id="more" class="ghost">Show more</button>
     </section>
@@ -51,6 +52,12 @@
         <input id="year-max" type="number" inputmode="numeric" min="1800" max="2100" placeholder="To year" aria-label="Latest release year">
         <label class="check"><input id="hide-rated" type="checkbox" checked> <span id="hide-rated-text">Hide movies I've rated</span></label>
         <button id="reset" class="ghost">Clear my ratings</button>
+      </div>
+      <div id="recs-empty" class="empty-state" hidden>
+        <p class="empty-kicker">Recommendations locked</p>
+        <p id="recs-empty-title" class="empty-title"></p>
+        <p class="empty-note">Rate movies you've seen on the Rate tab. Four and five star ratings count most.</p>
+        <button id="recs-empty-go" class="primary">Rate movies</button>
       </div>
       <p id="recs-status" class="lede"></p>
       <ol id="rec-grid" class="grid ranked"></ol>
@@ -127,7 +134,7 @@
         under a millisecond. The site shows
         the 12,087 movies that have at least 100 ratings and a poster on TMDB.</p>
 
-      <p class="sub">Full code, evaluation scripts and results:
+      <p class="colophon">Full code, evaluation scripts and results:
         <a href="https://github.com/KennedyJohnson/movie-tv-recommender">github.com/KennedyJohnson/movie-tv-recommender</a></p>
     </section>
   </main>
@@ -170,7 +177,7 @@
     <p class="small muted" id="updated"></p>
   </footer>
   <script src="recommender.js?v=7"></script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
