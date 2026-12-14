@@ -141,12 +141,13 @@
 
       <h3>TV shows, and mixing the two</h3>
       <p>MovieLens has no TV ratings, and no dataset used here has the same people rating both movies and
-        shows. So TV picks come from content similarity over <a href="https://www.tvmaze.com/">TVmaze</a> show
-        metadata (licensed CC BY-SA 4.0): genres, summary, original language, network, type and decade, each
-        weighted by how rare it is (TF-IDF) and compared by cosine similarity. Movie-to-show links use the
-        metadata the two catalogs share: genres, decade and title words against the show's title and summary.
-        Each show keeps its 20 closest matches, and content similarity alone favours obscure titles, so links
-        are also weighted toward well-known shows.</p>
+        shows. So TV picks come from content similarity over TVmaze, Wikipedia and Wikidata metadata: genres,
+        the TVmaze summary and Wikipedia lead, original language, country, network, type, decade, and cast and
+        crew (TVmaze credits plus Wikidata people), each weighted by how rare it is (TF-IDF) and compared by
+        cosine similarity. Movie-to-show links use MovieLens genres, year and tag-genome words plus Wikipedia
+        plot and cast/crew facts against the same show features, so shared themes and people connect the two
+        catalogs. Each show keeps its 20 closest matches, and content similarity alone favours obscure titles,
+        so links are also weighted toward well-known shows.</p>
       <p>Each source is scaled so its best match scores 1, then mixed by how much of your liking came from
         movies versus shows. Content links count 60% as much, since "similar content" is weaker evidence than
         the trained movie model. If you've rated only movies, your movie ranking is exactly the EASE ranking.
@@ -194,7 +195,7 @@
       <a href="https://doi.org/10.1145/2827872">https://doi.org/10.1145/2827872</a></p>
     <p><b>Methods.</b> Movie rankings use <a href="https://arxiv.org/abs/1905.03375">EASE</a>
       (Steck, 2019), an item-item model fitted on MovieLens ratings and scored in your browser. TV picks use
-      content similarity over TVmaze metadata.
+      content similarity over TVmaze, Wikipedia and Wikidata metadata plus the MovieLens tag genome.
       The other models in the comparison are described in the
       <a href="https://github.com/KennedyJohnson/movie-tv-recommender#methods-and-sources">README</a>.</p>
     <p>Built by <a href="https://kennedyjohnson.github.io/">Kennedy Johnson</a> ·
