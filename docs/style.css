@@ -89,6 +89,7 @@ tbody tr:last-child td { border-bottom: 0; }
 th { font-family: var(--stub); font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; }
 .win-rmse td:nth-child(2), .win-rank td:nth-child(n+3) { color: var(--accent); }
 
+.stale-banner { background: #fff4e5; color: #663c00; border-bottom: 1px solid #f0c36d; padding: 6px 12px; font-size: 13px; text-align: center; }
 .foot { color: var(--muted); font-size: 12px; padding-top: 24px; padding-bottom: 32px; border-top: 1px solid var(--border); margin-top: 24px; }
 .foot p { margin: 0 0 8px; max-width: 760px; }
 .credit { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }

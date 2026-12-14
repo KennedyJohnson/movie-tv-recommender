@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from recsys import data, metrics
+from recsys import data, metrics, validate
 from recsys.models import EASE, PMF, FunkSVD, ImplicitALS
 from scripts.evaluate import MODELS
 
@@ -132,6 +132,8 @@ def main(kind="svdf", name="ml-latest", min_ratings="100"):
             "avg": round(float(means[idx]), 2),
         })
     (OUT / "movies.json").write_text(json.dumps(movies, ensure_ascii=False), encoding="utf-8")
+    if kind == "ease":  # only the EASE export carries the weight rows the static site uses
+        print(validate.check_artifacts(OUT))
     print(f"Exported {len(movies):,} movies to {OUT}")
 
 

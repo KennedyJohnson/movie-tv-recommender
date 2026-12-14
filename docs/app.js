@@ -368,10 +368,32 @@ $("similar").addEventListener("close", () => {
   loadRecs().catch(fail);
 });
 
+// The monthly refresh should keep meta.updated recent; past ~4 months it has likely stopped. A
+// missing, truncated or old-format meta.json says so instead of leaving the footer blank.
+async function checkFreshness() {
+  try {
+    const r = await fetch("data/meta.json");
+    if (!r.ok) throw new Error(`data/meta.json: HTTP ${r.status}`);
+    const meta = await r.json();
+    if (!meta.updated) throw new Error("data/meta.json: no updated field (old format)");
+    $("updated").textContent = `Model data last updated ${meta.updated.slice(0, 10)}.`;
+    if ((Date.now() - new Date(meta.updated)) / 864e5 > 120) {
+      const b = document.createElement("div");
+      b.className = "stale-banner";
+      b.textContent = `Heads up: the model data was last updated ${meta.updated.slice(0, 10)} and may be out of date.`;
+      document.body.prepend(b);
+    }
+  } catch (err) {
+    console.error(err);
+    $("updated").textContent = "Couldn't check when the model data was last updated. Reload to retry.";
+  }
+}
+
 (async () => {
   // Ratings are movie-only: drop the keys older versions stored for TV ratings and the switch.
   try { localStorage.removeItem("tvRatings"); localStorage.removeItem("kind"); } catch {}
   updateBar();
+  await checkFreshness();
   await fillGenres();
   if (["recs", "methods"].includes(location.hash.slice(1))) show(location.hash.slice(1));
   await loadRateGrid(true);
