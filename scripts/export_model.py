@@ -43,8 +43,11 @@ def pick_serving(params, r):
             print(f"    prune by {axis_name:8s} pop_beta={beta:<6} nDCG@10 {res['ndcg@10']:.4f}  "
                   f"coverage {res['catalog_coverage']:.3f}")
     best_ndcg = max(row[0] for row in rows)
-    axis, beta, ndcg, coverage = max(
-        (row[2], row[3], row[0], row[1]) for row in rows if row[0] >= 0.99 * best_ndcg)
+    # widest coverage among the settings within 1% of the best nDCG (not a tuple sort:
+    # that would just pick the highest axis/pop_beta, and collapse the long tail)
+    ndcg, coverage, axis, beta = max(
+        (row for row in rows if row[0] >= 0.99 * best_ndcg),
+        key=lambda row: (row[1], row[0]))
     print(f"  served weights: prune by {'rows' if axis else 'columns'}, pop_beta {beta} "
           f"(nDCG@10 {ndcg:.4f} at {coverage:.3f} coverage)")
     return axis, beta
