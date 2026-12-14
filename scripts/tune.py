@@ -28,8 +28,9 @@ ALS_STAGES = [
     ("pop_beta", [dict(pop_beta=b) for b in (0.0, 0.25)]),
 ]
 OTHERS = [
-    ("EASE", EASE, [dict(reg=r) for r in (200.0, 1000.0, 4000.0)]),
-    ("EASE (>=3.5 stars)", EASE, [dict(reg=1000.0, min_rating=3.5)]),
+    # ranking is sensitive to reg, and the optimum moves with data density, so sweep it finer
+    ("EASE", EASE, [dict(reg=r) for r in (250.0, 500.0, 1000.0, 2000.0, 4000.0)]),
+    ("EASE (>=3.5 stars)", EASE, [dict(reg=r, min_rating=3.5) for r in (500.0, 1000.0, 2000.0)]),
     ("BPR", BPR, [dict(), dict(factors=128, epochs=40)]),
 ]
 

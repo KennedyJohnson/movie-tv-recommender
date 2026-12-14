@@ -4,7 +4,7 @@ Rate movies/TV → ranked recs. EASE model runs fully in the browser; no backend
 
 ## Commands
 - Setup: `cd ~/Documents/Github/movie-tv-recommender && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
-- Tests: none (pytest not installed). New tests: stdlib `unittest` in `tests/` (`.venv/bin/python -m unittest discover -s tests`), or add `pytest` to `requirements.txt` in the same change.
+- Tests: `.venv/bin/python -m unittest discover -s tests` (stdlib `unittest`, pytest not installed). Add new tests there, or add `pytest` to `requirements.txt` in the same change.
 - Quick check: `.venv/bin/python -m py_compile scripts/*.py recsys/*.py`
 - Preview: `cd ~/Documents/Github/movie-tv-recommender && python3 -m http.server 8000 -d docs` → rate a few movies + shows, try All/Movies/TV.
 - Visual check: `mobile-check ~/Documents/Github/movie-tv-recommender/docs`

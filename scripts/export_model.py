@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from recsys import data
+from recsys import data, metrics
 from recsys.models import EASE, PMF, FunkSVD, ImplicitALS
 from scripts.evaluate import MODELS
 
@@ -22,8 +22,35 @@ OUT = Path(__file__).resolve().parents[1] / "artifacts"
 POSTERS = data.DATA / "posters.json"  # from scripts/fetch_posters.py
 KINDS = {"svdf": (FunkSVD, "SVDF (Funk SVD)"), "pmf": (PMF, "PMF"), "als": (ImplicitALS, "Implicit ALS (tuned)"),
          "ease": (EASE, "EASE")}
-EASE_TOPK = 200  # neighbours kept per movie: ~19 MB instead of 576 MB, nDCG@10 0.408 -> 0.393
-EASE_POP_BETA = 0.175  # popularity debias: served coverage 9.3% -> 13.8%, nDCG@10 0.3927 -> 0.3885
+EASE_TOPK = 200  # weights kept per movie: the shards are ~19 MB instead of 576 MB
+POP_BETAS = (0.0, 0.1, 0.175, 0.25)  # popularity debias: trades a little nDCG for wider coverage
+
+
+def pick_serving(params, r):
+    """Choose how the site's weights are trimmed by measuring on held-out ratings: refit on
+    90%, then rank the 10% under each pruning shape and popularity debias. Which one wins
+    depends on how sparse the ratings are, so it is measured here instead of set by hand.
+    The widest coverage within 1% nDCG of the best keeps the long tail from collapsing."""
+    fit_set, hold = data.split(r, test_frac=0.1, seed=11)
+    model = EASE(**params).fit(fit_set.users, fit_set.items, fit_set.ratings,
+                               r.n_users, r.n_items, verbose=False)
+    rows = []
+    for axis, axis_name in ((1, "rows"), (0, "columns")):
+        for beta in POP_BETAS:
+            model.prune(EASE_TOPK, axis, beta)
+            res = metrics.ranking(model, fit_set, hold, n_users=5_000)
+            rows.append((res["ndcg@10"], res["catalog_coverage"], axis, beta))
+            print(f"    prune by {axis_name:8s} pop_beta={beta:<6} nDCG@10 {res['ndcg@10']:.4f}  "
+                  f"coverage {res['catalog_coverage']:.3f}")
+    best_ndcg = max(row[0] for row in rows)
+    # widest coverage among the settings within 1% of the best nDCG (not a tuple sort:
+    # that would just pick the highest axis/pop_beta, and collapse the long tail)
+    ndcg, coverage, axis, beta = max(
+        (row for row in rows if row[0] >= 0.99 * best_ndcg),
+        key=lambda row: (row[1], row[0]))
+    print(f"  served weights: prune by {'rows' if axis else 'columns'}, pop_beta {beta} "
+          f"(nDCG@10 {ndcg:.4f} at {coverage:.3f} coverage)")
+    return axis, beta
 
 
 def readable_title(title):
@@ -36,11 +63,15 @@ def readable_title(title):
 def main(kind="svdf", name="ml-latest", min_ratings="100"):
     cls, label = KINDS[kind]
     r = data.load(name)
-    print(f"Training {label} on {len(r.ratings):,} ratings")
     params = MODELS[label][1]
+    serving = None
     if kind == "ease":
-        params = {**params, "topk": EASE_TOPK, "pop_beta": EASE_POP_BETA}
+        print(f"Choosing the served weights on 10% of {name} held out")
+        serving = pick_serving(params, r)
+    print(f"Training {label} on {len(r.ratings):,} ratings")
     model = cls(**params).fit(r.users, r.items, r.ratings, r.n_users, r.n_items)
+    if serving:
+        model.prune(EASE_TOPK, *serving)
 
     counts = np.bincount(r.items, minlength=r.n_items)
     means = np.bincount(r.items, weights=r.ratings, minlength=r.n_items) / counts
@@ -70,6 +101,9 @@ def main(kind="svdf", name="ml-latest", min_ratings="100"):
     np.savez_compressed(
         OUT / "model.npz",
         kind=kind,
+        topk=np.int32(EASE_TOPK if serving else 0),
+        pop_beta=np.float32(serving[1] if serving else 0.0),
+        prune_axis=np.int32(serving[0] if serving else 0),
         **extra,
         Q=(model.Q[keep] if hasattr(model, "Q") else np.zeros((len(keep), 0))).astype(np.float32),
         bi=(model.bi[keep] if hasattr(model, "bi") else np.zeros(len(keep))).astype(np.float32),
