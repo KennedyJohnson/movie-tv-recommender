@@ -60,6 +60,7 @@ function starRow(item, card, onRate) {
         card.classList.toggle("rated", isRated(item));
         paint();
         updateBar();
+        Hybrid.warm(); // rating is the first sign recommendations are wanted
         if (onRate) onRate();
       },
     }, "★"));
