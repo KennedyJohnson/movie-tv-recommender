@@ -1,6 +1,6 @@
-# Movie Recommender
+# Movie & TV Recommender
 
-Rate a few movies and get a ranked list of what to watch next.
+Rate a few movies or TV shows and get a ranked list of what to watch next.
 
 **Live demo:** https://kennedyjohnson.github.io/movie-tv-recommender/
 
@@ -30,7 +30,8 @@ Raw numbers: [results/results.json](results/results.json).
 
 - **Training** ([recsys/models.py](recsys/models.py)): every model in the table is implemented from scratch in numpy/numba. Settings were tuned on a validation split, never the test set ([scripts/tune.py](scripts/tune.py)).
 - **In the browser:** EASE is pruned to 200 weights per movie and split into small static shards. A visitor's scores are the sum of the weight rows for movies they liked, so there's no retraining and no backend ([docs/recommender.js](docs/recommender.js)). How those weights are trimmed (per rated movie or per target movie, and how much popularity debias) is chosen on held-out ratings during the export ([scripts/export_model.py](scripts/export_model.py)). Each pick says "Because you liked X", and that attribution is exact.
-- **Refresh:** a monthly GitHub Action retrains when GroupLens publishes new data.
+- **TV:** MovieLens has no TV ratings, so TV picks and movie↔TV links come from TF-IDF content similarity over TVmaze show metadata (genres, summary, language, network, type, decade; `scripts/fetch_tv.py`, `scripts/build_bridge.py` → `docs/data/tv.json`, `tv_similar.bin`, `bridge.bin`). TVmaze data is licensed CC BY-SA 4.0.
+- **Refresh:** a monthly GitHub Action retrains when GroupLens publishes new data and rebuilds the TV catalog and content bridge on every run.
 
 ## Run it locally
 
@@ -43,6 +44,8 @@ python scripts/evaluate.py                            # model comparison -> resu
 TMDB_API_KEY=... python scripts/fetch_posters.py      # poster paths from TMDB (free key)
 python scripts/export_model.py ease                   # train + export -> artifacts/
 python scripts/export_static.py                       # artifacts -> docs/data/
+python scripts/fetch_tv.py                            # TVmaze TV catalog -> docs/data/tv.json
+python scripts/build_bridge.py                        # TV similarity + movie<->TV links -> docs/data/
 
 python -m http.server 5500 -d docs                    # site at http://localhost:5500
 ```
@@ -66,6 +69,7 @@ Every model in the results table is written from scratch in numpy/numba ([recsys
 - **PMF**: Mnih & Salakhutdinov, *Probabilistic Matrix Factorization*, NIPS 2007 ([paper](https://papers.nips.cc/paper_files/paper/2007/hash/d7322ed717dedf1eb4e6e52a37ea7bcd-Abstract.html)).
 - **Implicit ALS**: Hu, Koren & Volinsky, *Collaborative Filtering for Implicit Feedback Datasets*, ICDM 2008 ([doi](https://doi.org/10.1109/ICDM.2008.22)); the weighted least-squares steps are solved with conjugate gradients as in Takács et al., RecSys 2011.
 - **BPR**: Rendle et al., *BPR: Bayesian Personalized Ranking from Implicit Feedback*, UAI 2009 ([arXiv:1205.2618](https://arxiv.org/abs/1205.2618)).
+- **TV metadata:** [TVmaze](https://www.tvmaze.com/) API (CC BY-SA 4.0).
 - **Libraries:** numpy, scipy, numba, pandas (training and export); plain JavaScript in the browser.
 
 **Similar tools:** [MovieLens](https://movielens.org/) (GroupLens' own recommender over the same ratings) and [Letterboxd](https://letterboxd.com/) (community recommendations from ratings and watchlists). Both run a full catalog server-side; this ships one pruned model to the browser.
@@ -76,8 +80,10 @@ Uses the [MovieLens](https://grouplens.org/datasets/movielens/) dataset from Gro
 
 > F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. *ACM Transactions on Interactive Intelligent Systems (TiiS)* 5, 4, Article 19 (December 2015), 19 pages. https://doi.org/10.1145/2827872
 
+TV show data and images are from [TVmaze](https://www.tvmaze.com/) and licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The published TV catalog, similarity table and movie-show links (`docs/data/tv.json`, `tv_similar.bin`, `bridge.bin`) are shared under the same license.
+
 ## About and credits
 
-Posters are hotlinked from [TMDB](https://www.themoviedb.org/). This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+Movie posters are hotlinked from [TMDB](https://www.themoviedb.org/). This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 
 <img src="docs/tmdb-logo.svg" alt="TMDB logo" height="14">

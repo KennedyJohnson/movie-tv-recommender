@@ -2,7 +2,8 @@ name: Monthly model refresh
 
 # MovieLens ml-latest is republished irregularly. Checks monthly; retrains EASE, refreshes TMDB
 # posters and re-exports the static site model only when GroupLens publishes a new zip
-# (or on manual run with force).
+# (or on manual run with force). The TVmaze TV catalog and content-similarity/bridge files
+# are refreshed on every run.
 # Every run commits a stamp, which keeps the cron alive.
 on:
   schedule:
@@ -61,6 +62,15 @@ jobs:
           python scripts/export_static.py
           echo "${{ steps.check.outputs.modified }}" > docs/data/source_modified.txt
 
+      # TVmaze changes monthly even when MovieLens doesn't. A failure here still lets the movie
+      # data commit; the last step re-raises it so the stale-data alert fires.
+      - name: Refresh TV catalog and content bridge
+        id: tv
+        continue-on-error: true
+        run: |
+          python scripts/fetch_tv.py
+          python scripts/build_bridge.py
+
       - name: Commit and rebuild Pages
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,6 +83,12 @@ jobs:
           git push
           # GITHUB_TOKEN pushes may not trigger a Pages build; request one explicitly.
           gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+
+      - name: Report TV refresh failure
+        if: steps.tv.outcome == 'failure'
+        run: |
+          echo "::error::TV/content-bridge refresh failed; the site keeps the previous tv.json and ignores any bridge or similarity table that no longer matches"
+          exit 1
 
   alert-on-failure:
     needs: refresh

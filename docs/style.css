@@ -201,6 +201,21 @@ th { font-family: var(--stub); font-weight: 700; color: var(--muted); font-size:
 /* Search with no matches */
 .empty { grid-column: 1 / -1; color: var(--muted, #888); padding: 24px 0; text-align: center; }
 
+.mode-switch { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); margin-right: auto; }
+.mode-btn { background: none; border: 0; color: var(--muted); padding: 5px 12px; font-family: var(--stub); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+.mode-btn.active { color: var(--accent-text); background: var(--accent); }
+
+/* FILM / TV badge on each poster */
+.poster-wrap { position: relative; }
+.kind-badge {
+  position: absolute; top: 6px; right: 6px; padding: 2px 6px;
+  font-family: var(--stub); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  border: 1px solid currentColor; background: rgb(0 0 0 / 0.72); pointer-events: none;
+}
+.kind-badge.movie { color: #f2e8d5; }
+.kind-badge.tv { color: #5fd3e8; }
+.ranked .rank { z-index: 1; }
+
 /* UI baseline: keyboard focus, reduced motion, text wrapping */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :where(h1, h2, h3) { text-wrap: balance; }
@@ -210,7 +225,8 @@ th { font-family: var(--stub); font-weight: 700; color: var(--muted); font-size:
 }
 
 @media (max-width: 600px) {
-  .top-inner { flex-wrap: wrap; height: auto; padding-block: 8px; row-gap: 2px; }
+  .top-inner { flex-wrap: wrap; height: auto; padding-block: 8px; row-gap: 6px; }
+  .mode-btn { padding: 4px 10px; font-size: 13px; }
   .grid { gap: 12px; }
   .controls { margin: 16px 0 12px; }
   .controls input[type="search"] { flex: 1 1 100%; }

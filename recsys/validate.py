@@ -26,6 +26,7 @@ RATING_COLUMNS = {"userId", "movieId", "rating"}
 MOVIE_COLUMNS = {"movieId", "title", "genres"}
 LINK_COLUMNS = {"movieId", "tmdbId", "imdbId"}
 MOVIE_KEYS = {"id", "title", "year", "genres", "tmdb", "imdb", "poster", "n", "avg"}
+TV_KEYS = {"id", "title", "year", "genres", "tvmaze", "imdb", "poster", "n", "avg"}
 META_KEYS = {"shard", "min_rating", "updated"}
 ARTIFACT_KEYS = {"kind", "B_data", "B_indices", "B_indptr", "min_rating"}
 
@@ -52,6 +53,13 @@ def _finite(v, where: str) -> float:
     require(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v),
             f"{where}: expected a finite number, got {v!r}")
     return float(v)
+
+
+def _checksum(ids) -> int:
+    s = 0
+    for i, x in enumerate(ids):
+        s = (s + int(x) * (i + 1)) % 2147483647
+    return s
 
 
 def _iso(s, where: str) -> None:
@@ -191,7 +199,75 @@ def check_static(out: Path = STATIC) -> str:
     marker = out / "source_modified.txt"
     if marker.exists():
         require(marker.read_text().strip(), f"{marker}: empty")
+    tv = _check_tv(out, movies)
+    if tv:
+        return f"ok: {len(movies):,} movies in {n_shards} shards; {tv}"
     return f"ok: {len(movies):,} movies in {n_shards} shards"
+
+
+def _check_tv(out: Path, movies: list) -> str:
+    """Optional TV catalog and the content-similarity/bridge binaries built from it."""
+    tv_path, sim_path, bridge_path = out / "tv.json", out / "tv_similar.bin", out / "bridge.bin"
+    if not tv_path.exists():
+        require(not sim_path.exists() and not bridge_path.exists(),
+                f"{out}: TV similarity/bridge files exist without tv.json")
+        return ""
+    shows = _json(tv_path)
+    require(isinstance(shows, list) and shows, f"{tv_path}: no shows")
+    ids = set()
+    for i, show in enumerate(shows):
+        where = f"{tv_path}: entry {i}"
+        miss = sorted(TV_KEYS - set(show))
+        require(not miss, f"{where} is missing {miss}")
+        require(isinstance(show["id"], int) and show["id"] > 0, f"{where}: id {show['id']!r}")
+        require(show["id"] not in ids, f"{where}: duplicate id {show['id']}")
+        ids.add(show["id"])
+        require(isinstance(show["title"], str) and show["title"].strip(), f"{where}: empty title")
+        require(show["year"] is None or (1900 <= int(show["year"]) <= datetime.now().year + 2),
+                f"{where}: year {show['year']!r} is implausible")
+        require(isinstance(show["genres"], list), f"{where}: genres is not a list")
+        require(isinstance(show["poster"], str) and show["poster"].startswith("https://"),
+                f"{where}: poster is not an https URL")
+        require(_finite(show["n"], f"{where}: n") > 0, f"{where}: no popularity weight")
+        require(0.5 <= _finite(show["avg"], f"{where}: avg") <= 5, f"{where}: average rating {show['avg']!r}")
+
+    n_tv = len(shows)
+    sum_tv = _checksum(show["id"] for show in shows)
+
+    if sim_path.exists():
+        buf = sim_path.read_bytes()
+        require(len(buf) >= 16, f"{sim_path}: file is {len(buf)} bytes, too short for a header")
+        version, n, k, total = (int(x) for x in np.frombuffer(buf, "<i4", count=4, offset=0))
+        require(version == 1, f"{sim_path}: unknown format version {version}")
+        require(n == n_tv, f"{sim_path}: {n} shows, tv.json has {n_tv}")
+        require(total == sum_tv, f"{sim_path}: catalog checksum does not match tv.json")
+        require(k > 0, f"{sim_path}: K {k} is not positive")
+        require(len(buf) == 16 + 2 * n * k + n * k,
+                f"{sim_path}: file size {len(buf)} does not match {n} shows x {k} neighbours; write was truncated")
+        idx = np.frombuffer(buf, "<u2", count=n * k, offset=16)
+        bad = (idx != 65535) & (idx >= n)
+        require(not bool(bad.any()), f"{sim_path}: neighbour index outside the {n}-show catalog")
+
+    if bridge_path.exists():
+        buf = bridge_path.read_bytes()
+        require(len(buf) >= 24, f"{bridge_path}: file is {len(buf)} bytes, too short for a header")
+        version, nM, nT, k, sum_m, sum_t = (int(x) for x in np.frombuffer(buf, "<i4", count=6, offset=0))
+        require(version == 1, f"{bridge_path}: unknown format version {version}")
+        require(nM == len(movies), f"{bridge_path}: {nM} movies, movies.json has {len(movies)}")
+        require(nT == n_tv, f"{bridge_path}: {nT} shows, tv.json has {n_tv}")
+        require(sum_m == _checksum(m["id"] for m in movies), f"{bridge_path}: movie catalog checksum does not match")
+        require(sum_t == sum_tv, f"{bridge_path}: TV catalog checksum does not match")
+        require(k > 0, f"{bridge_path}: K {k} is not positive")
+        require(len(buf) == 24 + 3 * k * (nM + nT),
+                f"{bridge_path}: file size {len(buf)} does not match the catalogs; write was truncated")
+        off = 24
+        m2t = np.frombuffer(buf, "<u2", count=nM * k, offset=off); off += 2 * nM * k
+        t2m = np.frombuffer(buf, "<u2", count=nT * k, offset=off); off += 2 * nT * k
+        require(not bool(((m2t != 65535) & (m2t >= nT)).any()),
+                f"{bridge_path}: movie->TV index outside the {nT}-show catalog")
+        require(not bool(((t2m != 65535) & (t2m >= nM)).any()),
+                f"{bridge_path}: TV->movie index outside the {nM}-movie catalog")
+    return f"{n_tv:,} shows"
 
 
 def publish(stage: Path, dest: Path) -> list[str]:
