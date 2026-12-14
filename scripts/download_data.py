@@ -26,7 +26,11 @@ def main(name: str = "ml-latest") -> None:
     resp.raise_for_status()
 
     with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
-        for member in ("ratings.csv", "movies.csv", "links.csv"):
+        members = ["ratings.csv", "movies.csv", "links.csv"]
+        # The tag genome (used for movie<->TV content links) is in ml-latest but not smaller sets.
+        if f"{name}/genome-scores.csv" in zf.namelist():
+            members += ["genome-tags.csv", "genome-scores.csv"]
+        for member in members:
             with zf.open(f"{name}/{member}") as f:
                 df = pd.read_csv(f)
             df.to_parquet(out / member.replace(".csv", ".parquet"), index=False)

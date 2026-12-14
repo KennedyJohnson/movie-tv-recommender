@@ -2,8 +2,8 @@ name: Monthly model refresh
 
 # MovieLens ml-latest is republished irregularly. Checks monthly; retrains EASE, refreshes TMDB
 # posters and re-exports the static site model only when GroupLens publishes a new zip
-# (or on manual run with force). The TVmaze TV catalog and content-similarity/bridge files
-# are refreshed on every run.
+# (or on manual run with force). The TV catalog (TVmaze) and content-similarity/bridge files
+# (with Wikipedia/Wikidata metadata) are refreshed on every run.
 # Every run commits a stamp, which keeps the cron alive.
 on:
   schedule:
@@ -62,13 +62,21 @@ jobs:
           python scripts/export_static.py
           echo "${{ steps.check.outputs.modified }}" > docs/data/source_modified.txt
 
-      # TVmaze changes monthly even when MovieLens doesn't. A failure here still lets the movie
-      # data commit; the last step re-raises it so the stale-data alert fires.
+      - name: Cache TVmaze credits
+        uses: actions/cache@v6
+        with:
+          path: data/tvmaze_credits.json
+          key: tv-credits-${{ github.run_id }}
+          restore-keys: tv-credits-
+
+      # TVmaze and Wikipedia metadata change monthly even when MovieLens doesn't. A failure here
+      # still lets the movie data commit; the last step re-raises it so the stale-data alert fires.
       - name: Refresh TV catalog and content bridge
         id: tv
         continue-on-error: true
         run: |
           python scripts/fetch_tv.py
+          python scripts/fetch_wiki.py || echo "::warning::Wikipedia/Wikidata refresh failed; rebuilding with cached or fallback metadata"
           python scripts/build_bridge.py
 
       - name: Commit and rebuild Pages
