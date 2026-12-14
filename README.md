@@ -52,6 +52,19 @@ TMDB_API_KEY=... python scripts/build_bridge.py       # movie<->TV links -> docs
 python -m http.server 5500 -d docs                    # site at http://localhost:5500
 ```
 
+## Methods and sources
+
+Every model in the results table is written from scratch in numpy/numba ([recsys/models.py](recsys/models.py)); no recommender library is used.
+
+- **EASE** (served on the site): Steck, *Embarrassingly Shallow Autoencoders for Sparse Data*, RecSys 2019 ([arXiv:1905.03375](https://arxiv.org/abs/1905.03375)).
+- **SVDF (Funk SVD)**: biased matrix factorization trained with SGD — Koren, Bell & Volinsky, *Matrix Factorization Techniques for Recommender Systems*, IEEE Computer 42(8), 2009 ([doi](https://doi.org/10.1109/MC.2009.263)).
+- **PMF**: Mnih & Salakhutdinov, *Probabilistic Matrix Factorization*, NIPS 2007 ([paper](https://papers.nips.cc/paper_files/paper/2007/hash/d7322ed717dedf1eb4e6e52a37ea7bcd-Abstract.html)).
+- **Implicit ALS**: Hu, Koren & Volinsky, *Collaborative Filtering for Implicit Feedback Datasets*, ICDM 2008 ([doi](https://doi.org/10.1109/ICDM.2008.22)); the weighted least-squares steps are solved with conjugate gradients as in Takács et al., RecSys 2011.
+- **BPR**: Rendle et al., *BPR: Bayesian Personalized Ranking from Implicit Feedback*, UAI 2009 ([arXiv:1205.2618](https://arxiv.org/abs/1205.2618)).
+- **Libraries:** numpy, scipy, numba, pandas (training and export); plain JavaScript in the browser.
+
+**Similar tools:** [MovieLens](https://movielens.org/) (GroupLens' own recommender over the same ratings) and [Letterboxd](https://letterboxd.com/) (community recommendations from ratings and watchlists). Both run a full catalog server-side; this ships one pruned model to the browser.
+
 ## Data and attribution
 
 Uses the [MovieLens](https://grouplens.org/datasets/movielens/) dataset from GroupLens Research at the University of Minnesota. The raw data is not redistributed here. This is a non-commercial project and is not endorsed by the University of Minnesota or GroupLens Research.
