@@ -166,16 +166,29 @@ class ImplicitALS:
         return self.P[users] @ self.Q.T
 
 
-def prune_topk(B, k, chunk=1024):
-    """Keep the k largest-magnitude weights in each column of B (the strongest predictors
-    of each target movie) as a sparse matrix, shrinking EASE from items^2 to items*k."""
-    n = B.shape[0]
+def prune_topk(B, k, axis=1, chunk=1024):
+    """Keep the k largest-magnitude weights in each row (axis=1) or column (axis=0) of B.
+
+    Row pruning is what the site serves: row i is movie i's weight vector, so keeping the k
+    strongest entries bounds what one rated movie contributes to a visitor's score. Pruning
+    by column instead keeps the k strongest predictors of each target movie, which leaves the
+    rows of blockbusters intact (they are a strong predictor of everything) and makes those
+    few movies dominate every visitor's ranking.
+    """
+    n_rows, n_cols = B.shape
     rows, cols, vals = [], [], []
-    for start in range(0, B.shape[1], chunk):
-        block = B[:, start:start + chunk]
-        top = np.argpartition(-np.abs(block), min(k, n - 1), axis=0)[:k]
-        c = np.broadcast_to(np.arange(block.shape[1]), top.shape)
-        rows.append(top.ravel()); cols.append((c + start).ravel()); vals.append(block[top, c].ravel())
+    if axis == 1:
+        for start in range(0, n_rows, chunk):
+            block = B[start:start + chunk]
+            top = np.argpartition(-np.abs(block), min(k, n_cols - 1), axis=1)[:, :k]
+            r = np.broadcast_to(np.arange(block.shape[0])[:, None], top.shape)
+            rows.append((r + start).ravel()); cols.append(top.ravel()); vals.append(block[r, top].ravel())
+    else:
+        for start in range(0, n_cols, chunk):
+            block = B[:, start:start + chunk]
+            top = np.argpartition(-np.abs(block), min(k, n_rows - 1), axis=0)[:k]
+            c = np.broadcast_to(np.arange(block.shape[1]), top.shape)
+            rows.append(top.ravel()); cols.append((c + start).ravel()); vals.append(block[top, c].ravel())
     return sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
                          shape=B.shape, dtype=np.float32)
 
@@ -183,11 +196,11 @@ def prune_topk(B, k, chunk=1024):
 class EASE:
     """Steck 2019: closed-form item-item linear autoencoder, B = I - P/diag(P) with
     P = (X'X + reg I)^-1. The dense item Gram matrix is items^2, so only the
-    `max_items` most-interacted movies are modelled; the rest score -inf."""
+    `max_items` most-interacted movies are modelled; the rest score -inf.
+    `prune()` trims the weights down to what the site can ship."""
 
-    def __init__(self, reg=500.0, max_items=12_000, min_rating=None, topk=None, pop_beta=0.0):
-        self.reg, self.max_items, self.min_rating, self.topk = reg, max_items, min_rating, topk
-        self.pop_beta = pop_beta
+    def __init__(self, reg=500.0, max_items=12_000, min_rating=None):
+        self.reg, self.max_items, self.min_rating = reg, max_items, min_rating
 
     def fit(self, users, items, ratings, n_users, n_items, verbose=True):
         if self.min_rating is not None:
@@ -207,14 +220,22 @@ class EASE:
         P = np.linalg.inv(G)
         B = P / -np.diag(P)
         B[np.diag_indices_from(B)] = 0.0
-        if self.pop_beta:  # damp popular movies' scores: scaling column j of B by d_j scales movie j's score
-            cnt = np.asarray(X.sum(axis=0)).ravel()
+        self.dense_B, self.counts = B.astype(np.float32), np.asarray(X.sum(axis=0)).ravel()
+        self.X, self.n_items, self.B = X, n_items, self.dense_B
+        return self
+
+    def prune(self, topk=None, axis=1, pop_beta=0.0):
+        """Set the served weights from the dense matrix: damp popular movies' scores
+        (pop_beta) and/or keep the topk largest weights per row (axis=1, what a rated movie
+        adds to a visitor's score) or per column (axis=0, per target movie). Cheap enough to
+        sweep, which scripts/export_model.py does on every refresh."""
+        B = self.dense_B
+        if pop_beta:
+            cnt = self.counts
             d = np.ones(len(cnt))
-            d[cnt > 0] = (cnt[cnt > 0] / cnt[cnt > 0].mean()) ** -self.pop_beta
-            B = B * d[None, :]
-        B = B.astype(np.float32)
-        self.B = prune_topk(B, self.topk) if self.topk else B
-        self.X, self.n_items = X, n_items
+            d[cnt > 0] = (cnt[cnt > 0] / cnt[cnt > 0].mean()) ** -pop_beta
+            B = B * d[None, :].astype(np.float32)
+        self.B = prune_topk(B, topk, axis) if topk else B
         return self
 
     def item_scores(self, users):

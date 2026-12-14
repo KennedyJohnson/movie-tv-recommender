@@ -31,7 +31,7 @@ Raw numbers: [results/results.json](results/results.json).
 ## How it works
 
 - **Training** ([recsys/models.py](recsys/models.py)): every model in the table is implemented from scratch in numpy/numba. Settings were tuned on a validation split, never the test set ([scripts/tune.py](scripts/tune.py)).
-- **In the browser:** EASE is pruned to 200 weights per movie and split into small static shards. A visitor's scores are the sum of the weight rows for movies they liked, so there's no retraining and no backend ([docs/recommender.js](docs/recommender.js)). Each pick says "Because you liked X", and that attribution is exact.
+- **In the browser:** EASE is pruned to 200 weights per movie and split into small static shards. A visitor's scores are the sum of the weight rows for movies they liked, so there's no retraining and no backend ([docs/recommender.js](docs/recommender.js)). How those weights are trimmed (per rated movie or per target movie, and how much popularity debias) is chosen on held-out ratings during the export ([scripts/export_model.py](scripts/export_model.py)). Each pick says "Because you liked X", and that attribution is exact.
 - **TV:** MovieLens has no TV, so show-to-show picks come from TMDB's recommendation lists ([docs/tv.js](docs/tv.js)), and movie↔show links come from TF-IDF similarity over TMDB metadata, weighted toward popular titles ([scripts/build_bridge.py](scripts/build_bridge.py)). [docs/hybrid.js](docs/hybrid.js) blends all three into one list.
 - **Refresh:** a monthly GitHub Action retrains when GroupLens publishes new data and rebuilds the TV catalog.
 
