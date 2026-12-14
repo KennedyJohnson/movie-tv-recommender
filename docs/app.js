@@ -75,10 +75,10 @@ function titleLink(item) {
 
 const subLine = (item) => el("div", { class: "sub" }, [item.year, item.genres.slice(0, 2).join(", ")].filter(Boolean).join(" · "));
 
-function rateCard(item) {
+function rateCard(item, onRate) {
   const card = el("article", { class: "card" + (isRated(item) ? " rated" : "") });
   card.append(poster(item), el("div", { class: "meta" },
-    el("div", { class: "title" }, titleLink(item)), subLine(item), starRow(item, card)));
+    el("div", { class: "title" }, titleLink(item)), subLine(item), starRow(item, card, onRate)));
   return card;
 }
 
@@ -122,7 +122,7 @@ async function loadRateGrid(reset) {
   }
   const items = pool.slice(offset, offset + 40);
   offset += items.length;
-  $("rate-grid").append(...items.map(rateCard));
+  $("rate-grid").append(...items.map((item) => rateCard(item)));
   $("more").hidden = items.length < 40;
 }
 
@@ -135,7 +135,7 @@ function onSearch() {
       if (q.length < 2) return await loadRateGrid(true);
       const items = await Hybrid.search(q, 24, kind);
       if ($("search").value.trim() !== q) return; // the user kept typing
-      $("rate-grid").replaceChildren(...(items.length ? items.map(rateCard)
+      $("rate-grid").replaceChildren(...(items.length ? items.map((item) => rateCard(item))
         : [el("p", { class: "empty" }, `No ${K().nouns} match “${q}”. Try another title.`)]));
       $("more").hidden = true;
     } catch (err) {
@@ -323,13 +323,15 @@ async function importRatings(file) {
     + (unrated ? ` ${unrated} ${unrated === 1 ? "entry" : "entries"} without a rating ${unrated === 1 ? "was" : "were"} skipped.` : "");
 }
 
+let similarRated = false;
 async function showSimilar(item) {
   $("similar-title").textContent = `Because you're looking at ${item.title}`;
   $("similar-grid").replaceChildren();
+  similarRated = false;
   $("similar").showModal();
   try {
     const items = await Hybrid.similar(item, 12, kind);
-    $("similar-grid").replaceChildren(...items.map(rateCard));
+    $("similar-grid").replaceChildren(...items.map((m) => rateCard(m, () => { similarRated = true; })));
   } catch (err) {
     console.error(err);
     $("similar-grid").replaceChildren(el("p", { class: "lede" }, `Couldn't load similar ${K().nouns}. Try again.`));
@@ -411,6 +413,13 @@ $("reset").addEventListener("click", () => {
   loadRateGrid(true).catch(console.error);
 });
 $("close-similar").addEventListener("click", () => $("similar").close());
+// A rating made inside the dialog changes the ranking and the hide-rated filter, so refresh the
+// list behind it once the dialog closes (its close event also covers Escape and a backdrop click).
+$("similar").addEventListener("close", () => {
+  if (!similarRated) return;
+  similarRated = false;
+  loadRecs().catch(fail);
+});
 
 (async () => {
   // Without a published TV catalog the site is movies-only and the switch is hidden.
