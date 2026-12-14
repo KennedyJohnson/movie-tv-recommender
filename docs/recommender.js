@@ -1,4 +1,4 @@
-// In-browser EASE recommender. Data comes from scripts/export_static.py.
+// In-browser EASE recommender and movie catalog. Data comes from scripts/export_static.py.
 const Rec = (() => {
   const shards = new Map();
   let movies, index, meta;
@@ -59,17 +59,47 @@ const Rec = (() => {
     return scores;
   }
 
+  const MIN_RATING = 4; // meta.min_rating is 3.5; with whole stars a "like" is 4+
+  const liked = (rated) => Object.values(rated).some((r) => r >= MIN_RATING);
+
   return {
-    // Raw EASE scores over the whole catalog (aligned with catalog()), for blending with TV.
-    // null when no rating moves the scores. scores.because = [firstIdx, secondIdx], -1 when unset.
-    async scores(rated) {
+    // Every movie, best first, with `score` (the top match is 1) and `because` (the two rated
+    // movies that pushed it up most). Empty when nothing was rated 4+.
+    async recommend(rated) {
       await init();
+      if (!liked(rated)) return [];
       const used = Object.entries(rated).map(([id, r]) => [index.get(+id), r])
         .filter(([i, r]) => i !== undefined && r !== NEUTRAL);
-      if (!used.length) return null;
-      return scoreRows(used.map(([i]) => i), used.map(([, r]) => (r - NEUTRAL) ** 3));
+      if (!used.length) return [];
+      const s = await scoreRows(used.map(([i]) => i), used.map(([, r]) => (r - NEUTRAL) ** 3));
+      let max = 0;
+      for (const v of s) if (v > max) max = v;
+      const [id1, id2] = s.because;
+      return movies.map((m, i) => ({ ...m, score: max > 0 ? s[i] / max : 0,
+        because: [id1[i], id2[i]].filter((x) => x >= 0).map((x) => movies[x].title) }));
     },
-    minRating: 4, // meta.min_rating is 3.5; with whole stars a "like" is 4+
+    // Movies closest to one movie, by pretending it was rated 4 stars.
+    async similar(item, n) {
+      const ranked = (await this.recommend({ [item.id]: 4 })).filter((m) => m.id !== item.id);
+      return ranked.slice(0, n);
+    },
+    // Most-rated first; `Infinity` returns the whole catalog (optionally one genre).
+    async popular(n, genre) {
+      await init();
+      return movies.filter((m) => !genre || m.genres.includes(genre)).slice(0, n);
+    },
+    async search(q, n) {
+      await init();
+      q = q.toLowerCase().trim();
+      return movies.filter((m) => m.title.toLowerCase().includes(q))
+        .sort((a, b) => (!a.title.toLowerCase().startsWith(q)) - (!b.title.toLowerCase().startsWith(q))
+          || index.get(a.id) - index.get(b.id))
+        .slice(0, n);
+    },
+    async genres() {
+      await init();
+      return [...new Set(movies.flatMap((m) => m.genres))].sort();
+    },
     async catalog() { await init(); return movies; },
   };
 })();

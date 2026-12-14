@@ -3,21 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Movie &amp; TV Recommender</title>
-  <meta name="description" content="Rate a few movies and TV shows and get personalized recommendations for both, from an EASE model trained on 33M MovieLens ratings plus TMDB data.">
+  <title>Movie Recommender</title>
+  <meta name="description" content="Rate a few movies and get personalized recommendations from an EASE model trained on 33M MovieLens ratings, running in your browser.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bodoni+Moda:ital,wght@0,700;1,400&family=Chivo+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="top">
     <div class="wrap top-inner">
-      <h1>Movie &amp; TV Recommender</h1>
-      <div id="mode-switch" class="mode-switch" role="group" aria-label="Show movies, TV shows or both" hidden>
-        <button class="mode-btn active" data-kind="all" aria-pressed="true">All</button>
-        <button class="mode-btn" data-kind="movie" aria-pressed="false">Movies</button>
-        <button class="mode-btn" data-kind="tv" aria-pressed="false">TV</button>
-      </div>
+      <h1>Movie Recommender</h1>
       <nav>
         <button class="tab active" data-view="rate">Rate</button>
         <button class="tab" data-view="recs">For you <span id="rated-count" class="pill">0</span></button>
@@ -32,7 +27,7 @@
         profile on the fly and ranks over 12,000 movies for you.</p>
       <details id="import" class="import">
         <summary>Import ratings from IMDb or Letterboxd</summary>
-        <p class="sub"><strong>IMDb</strong> (movies and TV): open Your Ratings, choose the ⋯ menu, then Export, and pick the CSV file.
+        <p class="sub"><strong>IMDb</strong>: open Your Ratings, choose the ⋯ menu, then Export, and pick the CSV file.
           Your 1 to 10 ratings are halved, so 7/10 becomes 4 stars.</p>
         <p class="sub"><strong>Letterboxd</strong> (films): export your data from settings, then pick <code>ratings.csv</code> from the zip.
           Half-star ratings round to whole stars.</p>
@@ -132,28 +127,6 @@
         under a millisecond. The site shows
         the 12,087 movies that have at least 100 ratings and a poster on TMDB.</p>
 
-      <h3>TV shows, and mixing the two</h3>
-      <p>MovieLens has no TV ratings, and no dataset used here has the same people rating both movies and
-        shows. So the site combines three sources into one ranking:</p>
-      <ul>
-        <li><strong>Movie to movie:</strong> the EASE model above.</li>
-        <li><strong>Show to show:</strong> a monthly script pulls a few thousand of the most-voted series on TMDB
-          along with each one's "recommendations" list. Each show you rate votes for the shows on its list (and,
-          more weakly, for shows that list it), with earlier picks counting more.</li>
-        <li><strong>Movie to show and back:</strong> content similarity from TMDB metadata: shared keywords,
-          cast, directors, writers and creators, genres, original language, decade and plot-summary words,
-          each weighted by how rare it is (TF-IDF) and compared by cosine similarity. Each title keeps its 20
-          closest matches of the other kind. Content similarity alone favours obscure titles, so these links
-          are also weighted toward well-known titles.</li>
-      </ul>
-      <p>Each source is scaled so its best match scores 1, then mixed by how much of your liking came from
-        movies versus shows. Content links count 60% as much, since "similar content" is weaker evidence than
-        "people who liked this also liked that". If you've rated only movies, your movie ranking is exactly the
-        EASE ranking. In the All view the list is interleaved so movies and shows each get 30 to 70% of it,
-        leaning toward the kind you've rated more. The All / Movies / TV switch only filters what you see;
-        your ratings always count on both sides. The TV and cross-over parts are rankings over TMDB data rather than trained models, so the
-        evaluation numbers above apply only to movie-to-movie picks.</p>
-
       <p class="sub">Full code, evaluation scripts and results:
         <a href="https://github.com/KennedyJohnson/movie-tv-recommender">github.com/KennedyJohnson/movie-tv-recommender</a></p>
     </section>
@@ -173,13 +146,14 @@
   </dialog>
 
   <footer class="wrap foot">
+    <h2>About and credits</h2>
     <p class="byline">A project by <a href="https://kennedyjohnson.github.io/">Ken Johnson</a></p>
     <div class="credit">
       <a href="https://www.themoviedb.org/" aria-label="The Movie Database (TMDB)">
         <img class="tmdb-logo" src="tmdb-logo.svg" alt="TMDB logo">
       </a>
-      <p>Movie and TV posters and TV show data are provided by <a href="https://www.themoviedb.org/">TMDB</a>.
-        This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p>This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by
+        TMDB. Posters are hotlinked from <a href="https://www.themoviedb.org/">TMDB</a>.</p>
     </div>
     <p>Recommendations are learned from the <a href="https://grouplens.org/datasets/movielens/">MovieLens</a>
       dataset, provided by <a href="https://grouplens.org/">GroupLens Research</a> at the University of Minnesota.
@@ -194,10 +168,8 @@
     <p>Built by <a href="https://kennedyjohnson.github.io/">Kennedy Johnson</a> ·
       <a href="https://github.com/KennedyJohnson/movie-tv-recommender">Source code and model comparison</a></p>
   </footer>
-  <script src="recommender.js?v=6"></script>
-  <script src="tv.js?v=6"></script>
-  <script src="hybrid.js?v=11"></script>
-  <script src="app.js?v=9"></script>
+  <script src="recommender.js?v=7"></script>
+  <script src="app.js?v=10"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
