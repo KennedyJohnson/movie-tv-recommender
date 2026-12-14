@@ -205,5 +205,76 @@ class ArtifactChecks(unittest.TestCase):
         self.assertIn("past the", str(ctx.exception))
 
 
+SHOWS = [
+    {"id": 169, "title": "Breaking Bad", "year": 2008, "genres": ["Drama", "Crime"],
+     "tvmaze": 169, "imdb": "tt0903747", "poster": "https://static.tvmaze.com/1.jpg", "n": 100, "avg": 4.6},
+    {"id": 82, "title": "Game of Thrones", "year": 2011, "genres": ["Drama", "Fantasy"],
+     "tvmaze": 82, "imdb": "tt0944947", "poster": "https://static.tvmaze.com/2.jpg", "n": 100, "avg": 4.45},
+]
+
+
+def write_tv(out: Path, shows=None, bad_sum=False, truncate=False):
+    shows = SHOWS if shows is None else shows
+    (out / "tv.json").write_text(json.dumps(shows))
+    n, k = len(shows), 2
+    sum_tv = validate._checksum([s["id"] for s in shows])
+    sum_m = validate._checksum(m["id"] for m in MOVIES)
+    sim_header = np.array([1, n, k, sum_tv + int(bad_sum)], dtype="<i4")
+    sim_idx = np.full(n * k, 65535, dtype="<u2")
+    sim_idx[0] = 1
+    sim_buf = sim_header.tobytes() + sim_idx.tobytes() + np.zeros(n * k, dtype="<u1").tobytes()
+    bridge_header = np.array([1, len(MOVIES), n, k, sum_m, sum_tv + int(bad_sum)], dtype="<i4")
+    m2t = np.full(len(MOVIES) * k, 65535, dtype="<u2"); m2t[0] = 0
+    t2m = np.full(n * k, 65535, dtype="<u2"); t2m[0] = 0
+    bridge_buf = (bridge_header.tobytes() + m2t.tobytes() + t2m.tobytes()
+                  + np.zeros(len(MOVIES) * k, dtype="<u1").tobytes()
+                  + np.zeros(n * k, dtype="<u1").tobytes())
+    if truncate:
+        sim_buf = sim_buf[:-1]
+    (out / "tv_similar.bin").write_bytes(sim_buf)
+    (out / "bridge.bin").write_bytes(bridge_buf)
+
+
+class TvChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_valid_tv_export_passes(self):
+        out = write_export(self.tmp)
+        write_tv(out)
+        self.assertIn("2 shows", validate.check_static(out))
+
+    def test_bad_tv_checksum_fails(self):
+        out = write_export(self.tmp)
+        write_tv(out, bad_sum=True)
+        with self.assertRaises(validate.SchemaError) as ctx:
+            validate.check_static(out)
+        self.assertIn("checksum", str(ctx.exception))
+
+    def test_truncated_tv_similar_fails(self):
+        out = write_export(self.tmp)
+        write_tv(out, truncate=True)
+        with self.assertRaises(validate.SchemaError) as ctx:
+            validate.check_static(out)
+        self.assertIn("tv_similar.bin", str(ctx.exception))
+
+    def test_duplicate_show_id_fails(self):
+        out = write_export(self.tmp)
+        write_tv(out, shows=[SHOWS[0], SHOWS[0]])
+        with self.assertRaises(validate.SchemaError) as ctx:
+            validate.check_static(out)
+        self.assertIn("duplicate id", str(ctx.exception))
+
+    def test_tv_files_without_catalog_fail(self):
+        out = write_export(self.tmp)
+        (out / "tv_similar.bin").write_bytes(b"x" * 16)
+        with self.assertRaises(validate.SchemaError) as ctx:
+            validate.check_static(out)
+        self.assertIn("without tv.json", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

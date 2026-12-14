@@ -63,6 +63,16 @@ const Rec = (() => {
   const liked = (rated) => Object.values(rated).some((r) => r >= MIN_RATING);
 
   return {
+    // Raw EASE scores over the whole catalog (aligned with catalog()), for blending with TV.
+    // null when no rating moves the scores. scores.because = [firstIds, secondIds], -1 when unset.
+    async scores(rated) {
+      await init();
+      const used = Object.entries(rated).map(([id, r]) => [index.get(+id), r])
+        .filter(([i, r]) => i !== undefined && r !== NEUTRAL);
+      if (!used.length) return null;
+      return scoreRows(used.map(([i]) => i), used.map(([, r]) => (r - NEUTRAL) ** 3));
+    },
+    minRating: MIN_RATING,
     // Every movie, best first, with `score` (the top match is 1) and `because` (the two rated
     // movies that pushed it up most). Empty when nothing was rated 4+.
     async recommend(rated) {

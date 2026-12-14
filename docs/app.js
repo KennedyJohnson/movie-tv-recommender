@@ -3,15 +3,32 @@ const MIN_RATINGS = 5;
 
 const $ = (id) => document.getElementById(id);
 
-// Ratings live in localStorage as one map of movie id -> stars.
-const store = {
-  load() { try { return JSON.parse(localStorage.getItem("ratings")) || {}; } catch { return {}; } },
-  save() { try { localStorage.setItem("ratings", JSON.stringify(ratings)); } catch {} },
+// One combined list of ratings drives every recommendation (see hybrid.js). Movie and TV ids
+// come from different catalogs, so each kind is stored under its own key.
+const KEYS = { movie: "ratings", tv: "tvRatings" };
+const KINDS = {
+  all: { noun: "title", nouns: "titles", search: "a movie or show",
+    lede: "Rate at least <strong>5 movies or TV shows</strong> you've seen. Your ratings on either side shape recommendations for both." },
+  movie: { noun: "movie", nouns: "movies", search: "a movie",
+    lede: "Rate at least <strong>5 movies</strong> you've seen. The model solves for your taste profile on the fly and ranks over 12,000 movies for you." },
+  tv: { noun: "show", nouns: "shows", search: "a show",
+    lede: "Rate at least <strong>5 TV shows</strong> you've watched. Your movie ratings count too, so you can mix both." },
 };
-let ratings = store.load(); // { movieId: stars }
-const ratingOf = (item) => ratings[item.id];
-const isRated = (item) => item.id in ratings;
-const ratedCount = () => Object.keys(ratings).length;
+let kind = ["all", "movie", "tv"].includes(localStorage.getItem("kind")) ? localStorage.getItem("kind") : "all";
+const K = () => KINDS[kind];
+const plural = (n) => (n === 1 ? K().noun : K().nouns);
+
+const store = {
+  load() {
+    const get = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
+    return { movie: get(KEYS.movie), tv: get(KEYS.tv) };
+  },
+  save() { try { for (const t in KEYS) localStorage.setItem(KEYS[t], JSON.stringify(ratings[t])); } catch {} },
+};
+let ratings = store.load(); // { movie: {id: stars}, tv: {id: stars} }
+const ratingOf = (item) => ratings[item.type][item.id];
+const isRated = (item) => item.id in ratings[item.type];
+const ratedCount = () => Object.keys(ratings.movie).length + Object.keys(ratings.tv).length;
 let offset = 0;
 
 function el(tag, attrs = {}, ...children) {
@@ -24,9 +41,13 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-// Poster hotlinked from TMDB's image CDN.
+// Poster with a FILM / TV badge in the corner, so the two kinds are easy to tell apart.
+// Movie posters are hotlinked from TMDB's image CDN; TV posters from TVmaze's.
 function poster(item) {
-  return el("img", { class: "poster", src: POSTER + item.poster, alt: `${item.title} poster`, loading: "lazy" });
+  const src = item.type === "tv" ? item.poster : POSTER + item.poster;
+  return el("div", { class: "poster-wrap" },
+    el("img", { class: "poster", src, alt: `${item.title} poster`, loading: "lazy" }),
+    el("span", { class: `kind-badge ${item.type}` }, item.type === "tv" ? "TV" : "Film"));
 }
 
 function starRow(item, card, onRate) {
@@ -46,11 +67,12 @@ function starRow(item, card, onRate) {
       "aria-label": `${s} star${s > 1 ? "s" : ""}`,
       "aria-pressed": "false",
       onclick: () => {
-        if (ratingOf(item) === s) delete ratings[item.id]; else ratings[item.id] = s;
+        if (ratingOf(item) === s) delete ratings[item.type][item.id]; else ratings[item.type][item.id] = s;
         store.save();
         card.classList.toggle("rated", isRated(item));
         paint();
         updateBar();
+        Hybrid.warm(); // rating is the first sign recommendations are wanted
         if (onRate) onRate();
       },
     }, "★");
@@ -65,6 +87,9 @@ function starRow(item, card, onRate) {
 }
 
 function titleLink(item) {
+  if (item.type === "tv") {
+    return el("a", { href: `https://www.tvmaze.com/shows/${item.id}`, target: "_blank", rel: "noopener noreferrer", title: "Open on TVmaze" }, item.title);
+  }
   if (!item.imdb) return item.title;
   return el("a", { href: `https://www.imdb.com/title/${item.imdb}/`, target: "_blank", rel: "noopener noreferrer", title: "Open on IMDb" }, item.title);
 }
@@ -108,15 +133,17 @@ function recCard(item, i) {
   return card;
 }
 
-// Random mode shuffles the 3,000 most-rated movies, so the picks are varied but still ones
-// people have seen.
-const RANDOM_POOL = 3000;
+// Random mode shuffles the 3,000 most-rated titles of a kind, so the picks are varied but still
+// ones people have seen. "All" shuffles 2,000 of each, so movies and shows are evenly mixed.
+const RANDOM_POOL = 3000, RANDOM_EACH = 2000;
 let pool;
 async function loadRateGrid(reset) {
   if (reset) { offset = 0; pool = null; $("rate-grid").replaceChildren(); }
   if (!pool) {
-    const random = $("sort").value === "random";
-    pool = await Rec.popular(random ? RANDOM_POOL : Infinity, $("genre-filter").value);
+    const random = $("sort").value === "random", genre = $("genre-filter").value;
+    pool = !random ? await Hybrid.popular(Infinity, genre, kind)
+      : kind !== "all" ? await Hybrid.popular(RANDOM_POOL, genre, kind)
+      : [...await Hybrid.popular(RANDOM_EACH, genre, "movie"), ...await Hybrid.popular(RANDOM_EACH, genre, "tv")];
     if (random) for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   }
   const items = pool.slice(offset, offset + 40);
@@ -132,10 +159,10 @@ function onSearch() {
   searchTimer = setTimeout(async () => {
     try {
       if (q.length < 2) return await loadRateGrid(true);
-      const items = await Rec.search(q, 24);
+      const items = await Hybrid.search(q, 24, kind);
       if ($("search").value.trim() !== q) return; // the user kept typing
       $("rate-grid").replaceChildren(...(items.length ? items.map((item) => rateCard(item))
-        : [el("p", { class: "empty" }, `No movies match “${q}”. Try another title.`)]));
+        : [el("p", { class: "empty" }, `No ${K().nouns} match “${q}”. Try another title.`)]));
       $("more").hidden = true;
     } catch (err) {
       console.error(err);
@@ -154,7 +181,7 @@ function updateBar() {
 }
 
 let recsRequest = 0;
-let ranking = []; // full ranked list for the current ratings; filters are applied on top of it
+let ranking = []; // full ranked list (both kinds) for the current ratings; filters are applied on top of it
 let recsLimit = 40;
 
 async function loadRecs() {
@@ -173,8 +200,8 @@ async function loadRecs() {
   }
   $("recs-empty").hidden = true;
   $("recs-status").hidden = false;
-  $("recs-status").textContent = "Finding movies for you…";
-  const all = await Rec.recommend(ratings);
+  $("recs-status").textContent = `Finding ${K().nouns} for you…`;
+  const all = await Hybrid.recommend(ratings);
   if (request !== recsRequest) return;
   ranking = all;
   recsLimit = 40;
@@ -186,7 +213,7 @@ function yearInput(id) {
   return Number.isFinite(v) ? v : null;
 }
 
-// Applies the genre, year range and hide-rated filters to the ranked list, then shows the top of what is left.
+// Applies the kind, genre, year range and hide-rated filters to the ranked list, then shows the top of what is left.
 function renderRecs() {
   const n = ratedCount();
   if (n < MIN_RATINGS) return;
@@ -195,19 +222,22 @@ function renderRecs() {
   const genre = $("rec-genre").value, from = yearInput("year-min"), to = yearInput("year-max");
   const hideRated = $("hide-rated").checked;
   const yearBounded = from != null || to != null;
-  const matches = ranking.filter((m) => (!hideRated || !isRated(m))
+  const filtered = ranking.filter((m) => (kind === "all" || m.type === kind)
+    && (!hideRated || !isRated(m))
     && (!genre || m.genres.includes(genre))
     && (!yearBounded || (m.year != null && (from == null || m.year >= from) && (to == null || m.year <= to))));
+  // "All" keeps a steady mix of movies and shows instead of letting one kind crowd out the other
+  const matches = kind === "all" ? Hybrid.mix(filtered, Hybrid.tvShare(ratings)) : filtered;
   if (!matches.length) {
     $("recs-status").textContent = ranking.length
-      ? "No movies match these filters. Try widening them."
-      : "Rate a few movies you liked (4 or 5 stars) so the model knows your taste.";
+      ? `No ${K().nouns} match these filters. Try widening them.`
+      : "Rate a few titles you liked (4 or 5 stars) so the model knows your taste.";
     $("rec-grid").replaceChildren();
     $("recs-more").hidden = true;
     return;
   }
   const shown = matches.slice(0, recsLimit);
-  $("recs-status").textContent = `Ranked for you, best match first, based on your ${n} ${n === 1 ? "rating" : "ratings"}. ${matches.length.toLocaleString("en-US")} ${matches.length === 1 ? "movie matches" : "movies match"} your filters.`;
+  $("recs-status").textContent = `Ranked for you, best match first, based on your ${n} ${n === 1 ? "rating" : "ratings"}. ${matches.length.toLocaleString("en-US")} ${matches.length === 1 ? K().noun + " matches" : K().nouns + " match"} your filters.`;
   $("rec-grid").replaceChildren(...shown.map(recCard));
   $("recs-more").hidden = shown.length >= matches.length;
 }
@@ -254,15 +284,15 @@ async function letterboxdMatcher() {
     const t = normTitle(title);
     let movie = byKey.get(`${t}|${year}`);
     if (!movie && !year && (byTitle.get(t) || []).length === 1) movie = byTitle.get(t)[0]; // no year: accept a unique title
-    return movie;
+    return movie && { type: "movie", item: movie };
   };
 }
 
-// IMDb ratings export: Const (tt id), Your Rating (1 to 10). Shows and episodes are not in the
-// movie catalog, so they show up as unmatched.
+// IMDb ratings export: Const (tt id), Your Rating (1 to 10), Title Type. Movies and shows, matched exactly by IMDb id.
 async function imdbMatcher() {
   const byId = new Map();
-  for (const m of await Rec.catalog()) if (m.imdb) byId.set(m.imdb, m);
+  for (const m of await Rec.catalog()) if (m.imdb) byId.set(m.imdb, { type: "movie", item: m });
+  for (const s of await TV.catalog().catch(() => [])) if (s.imdb && !byId.has(s.imdb)) byId.set(s.imdb, { type: "tv", item: s });
   return (id) => byId.get(id.trim());
 }
 
@@ -282,8 +312,8 @@ async function importRatings(file) {
   if (col("Const") >= 0) {
     if (col("Your Rating") < 0) throw new Error("This looks like an IMDb list or watchlist. Export your Ratings page instead (it has a “Your Rating” column).");
     format = "imdb";
-    const m = await imdbMatcher();
-    match = (row) => m(row[col("Const")] || "");
+    const m = await imdbMatcher(), typeCol = col("Title Type");
+    match = (row) => (/episode/i.test(row[typeCol] || "") ? "episode" : m(row[col("Const")] || ""));
   } else if (col("Name") >= 0 && col("Rating") >= 0) {
     format = "letterboxd";
     const m = await letterboxdMatcher();
@@ -297,28 +327,33 @@ async function importRatings(file) {
     return year ? `${title} (${year})` : title;
   };
 
-  let added = 0, updated = 0, same = 0, unrated = 0;
-  const unmatched = [];
+  let added = 0, updated = 0, same = 0, unrated = 0, episodes = 0;
+  const kinds = { movie: 0, tv: 0 }, unmatched = [];
   for (const row of body) {
     const stars = FORMATS[format].toStars(parseFloat(row[ratingCol]));
     if (!(stars >= 0.5)) { unrated++; continue; } // logged or watched without a rating
     const hit = match(row);
+    if (hit === "episode") { episodes++; continue; } // ratings are per show here, not per episode
     if (!hit) { unmatched.push(titleOf(row)); continue; }
     const value = Math.min(5, Math.max(1, Math.round(stars))); // whole stars, 1 to 5
-    if (!(hit.id in ratings)) added++;
-    else if (ratings[hit.id] !== value) updated++;
+    const stored = ratings[hit.type];
+    if (!(hit.item.id in stored)) added++;
+    else if (stored[hit.item.id] !== value) updated++;
     else same++;
-    ratings[hit.id] = value; // the imported rating replaces any rating already set here
+    stored[hit.item.id] = value; // the imported rating replaces any rating already set here
+    kinds[hit.type]++;
   }
   store.save();
   updateBar();
   loadRateGrid(true).catch(console.error);
 
   const matched = added + updated + same;
+  const split = format === "imdb" ? ` (${kinds.movie} ${kinds.movie === 1 ? "movie" : "movies"}, ${kinds.tv} ${kinds.tv === 1 ? "show" : "shows"})` : "";
   const sample = unmatched.slice(0, 8).join("; ");
-  status.textContent = `${format === "imdb" ? "IMDb" : "Letterboxd"}: matched ${matched} of ${matched + unmatched.length} rated ${FORMATS[format].noun}; `
+  status.textContent = `${format === "imdb" ? "IMDb" : "Letterboxd"}: matched ${matched} of ${matched + unmatched.length} rated ${FORMATS[format].noun}${split}; `
     + `${added} new, ${updated} updated, ${same} unchanged. `
     + `Not in this catalog: ${unmatched.length}${unmatched.length ? ` (${sample}${unmatched.length > 8 ? "; …" : ""})` : ""}.`
+    + (episodes ? ` ${episodes} episode ${episodes === 1 ? "rating was" : "ratings were"} skipped.` : "")
     + (unrated ? ` ${unrated} ${unrated === 1 ? "entry" : "entries"} without a rating ${unrated === 1 ? "was" : "were"} skipped.` : "");
 }
 
@@ -329,11 +364,11 @@ async function showSimilar(item) {
   similarRated = false;
   $("similar").showModal();
   try {
-    const items = await Rec.similar(item, 12);
+    const items = await Hybrid.similar(item, 12, kind);
     $("similar-grid").replaceChildren(...items.map((m) => rateCard(m, () => { similarRated = true; })));
   } catch (err) {
     console.error(err);
-    $("similar-grid").replaceChildren(el("p", { class: "lede" }, "Couldn't load similar movies. Try again."));
+    $("similar-grid").replaceChildren(el("p", { class: "lede" }, `Couldn't load similar ${K().nouns}. Try again.`));
   }
 }
 
@@ -360,7 +395,7 @@ function fail(err) {
 }
 
 async function fillGenres() {
-  const genres = await Rec.genres();
+  const genres = await Hybrid.genres(kind);
   for (const select of [$("genre-filter"), $("rec-genre")]) {
     const keep = select.value;
     select.replaceChildren(el("option", { value: "" }, "All genres"), ...genres.map((g) => el("option", { value: g }, g)));
@@ -368,6 +403,31 @@ async function fillGenres() {
   }
 }
 
+// Copy that names what's shown ("title", "movie", "show") follows the All / Movies / TV switch.
+function applyKindText() {
+  document.querySelectorAll(".mode-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.kind === kind);
+    b.setAttribute("aria-pressed", b.dataset.kind === kind);
+  });
+  $("rate-lede").innerHTML = K().lede;
+  $("search").placeholder = `Search for ${K().search}…`;
+  $("sort").setAttribute("aria-label", `${K().nouns} order`);
+  $("hide-rated-text").textContent = `Hide ${K().nouns} I've rated`;
+}
+
+// The switch filters what you browse and what gets recommended; ratings always count across both.
+async function setKind(next) {
+  if (next === kind) return;
+  kind = next;
+  try { localStorage.setItem("kind", kind); } catch {}
+  $("search").value = "";
+  applyKindText();
+  await fillGenres();
+  if (!$("view-recs").hidden) { recsLimit = 40; renderRecs(); }
+  await loadRateGrid(true);
+}
+
+document.querySelectorAll(".mode-btn").forEach((b) => b.addEventListener("click", () => setKind(b.dataset.kind).catch(console.error)));
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.view)));
 $("go").addEventListener("click", () => show("recs"));
 $("recs-empty-go").addEventListener("click", () => show("rate"));
@@ -388,7 +448,7 @@ $("import-file").addEventListener("change", (e) => {
   }).finally(() => { e.target.value = ""; }); // lets the same file be chosen again
 });
 $("reset").addEventListener("click", () => {
-  ratings = {};
+  ratings = { movie: {}, tv: {} };
   store.save();
   updateBar();
   show("rate");
@@ -425,8 +485,11 @@ async function checkFreshness() {
 }
 
 (async () => {
-  // Ratings are movie-only: drop the keys older versions stored for TV ratings and the switch.
-  try { localStorage.removeItem("tvRatings"); localStorage.removeItem("kind"); } catch {}
+  // Without a published TV catalog the site is movies-only and the switch is hidden.
+  const tvReady = await Hybrid.hasTV();
+  $("mode-switch").hidden = !tvReady;
+  if (!tvReady) kind = "movie";
+  applyKindText();
   updateBar();
   await checkFreshness();
   await fillGenres();
