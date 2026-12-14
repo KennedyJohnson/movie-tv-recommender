@@ -1,0 +1,36 @@
+name: CI
+
+# Runs on every change and weekly with no new data, so a dependency break is caught without waiting
+# for MovieLens to publish a new zip.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 8 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.lock.txt
+      - run: python -m py_compile recsys/*.py scripts/*.py
+      - name: Unit tests (model format, schema checks)
+        run: python -m unittest discover -s tests -v
+      - name: Check the committed site data
+        run: python -m recsys.validate docs/data
+      - name: Browser JS syntax
+        run: for f in docs/*.js; do node --check "$f"; done
+      - name: README results table matches results.json
+        run: python scripts/check_docs.py

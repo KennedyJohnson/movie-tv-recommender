@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from recsys import validate
+
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
@@ -22,6 +24,7 @@ class Ratings:
 
 
 def load(name="ml-latest", min_item_ratings=20, min_user_ratings=20) -> Ratings:
+    validate.check_inputs_once(name)
     df = pd.read_parquet(DATA / name / "ratings.parquet", columns=["userId", "movieId", "rating"])
     # one pass each is enough in practice; filtering items barely changes user counts
     item_counts = df["movieId"].value_counts()
@@ -37,6 +40,7 @@ def load(name="ml-latest", min_item_ratings=20, min_user_ratings=20) -> Ratings:
 
 
 def movies(name="ml-latest") -> pd.DataFrame:
+    validate.check_inputs_once(name)
     m = pd.read_parquet(DATA / name / "movies.parquet")
     links = pd.read_parquet(DATA / name / "links.parquet")[["movieId", "tmdbId", "imdbId"]]
     return m.merge(links, on="movieId", how="left")
