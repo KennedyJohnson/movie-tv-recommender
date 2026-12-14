@@ -16,7 +16,7 @@ const Hybrid = (() => {
   // (and vice versa), since cross links are discounted.
   const MIX_MIN = 0.3, MIX_MAX = 0.7;
   const NEUTRAL = 3;
-  let movies, shows, bridge, loading;
+  let movies, shows, bridge, loading, bridgeLoading;
 
   function checksum(items) {
     let s = 0;
@@ -58,9 +58,18 @@ const Hybrid = (() => {
       m.forEach((x) => { x.type = "movie"; });
       t.forEach((x) => { x.type = "tv"; });
       [movies, shows] = [m, t];
-      bridge = shows.length ? await loadBridge().catch(() => null) : null;
     })().catch((err) => { loading = null; throw err; });
     return loading;
+  }
+
+  // data/bridge.bin is 0.84 MB and turning it into the two adjacency lists below is the longest
+  // task on the page, but nothing needs it until recommendations are actually computed: popular,
+  // search, genres and the rating grid all work from the catalogs alone. The first rating starts
+  // the download (warm), so by the time a visitor has picked five titles it is in hand.
+  function ensureBridge() {
+    bridgeLoading ??= init().then(() => (shows.length ? loadBridge().catch(() => null) : null))
+      .then((b) => (bridge = b));
+    return bridgeLoading;
   }
 
   const ofKind = (kind) => (kind === "movie" ? movies : kind === "tv" ? shows : [...movies, ...shows]);
@@ -137,7 +146,9 @@ const Hybrid = (() => {
       if (!liked) return [];
       const wm = likedWeight(rm), wt = likedWeight(rt);
       const shareM = wm / (wm + wt), shareT = wt / (wm + wt);
+      const bridgeLoad = ensureBridge();
       const [em, et] = await Promise.all([Rec.scores(rm), shows.length ? TV.scores(rt) : null]);
+      await bridgeLoad;
       const bt = bridge ? bridgeScores(rm, "movie") : null; // movie ratings -> TV
       const bm = bridge ? bridgeScores(rt, "tv") : null;    // TV ratings -> movies
       const all = [
@@ -179,6 +190,8 @@ const Hybrid = (() => {
       return [...new Set(ofKind(kind).flatMap((x) => x.genres))].sort();
     },
     async hasTV() { await init(); return shows.length > 0; },
-    async hasBridge() { await init(); return bridge != null; },
+    async hasBridge() { await init(); await ensureBridge(); return bridge != null; },
+    // Start the bridge download early, on the first rating, instead of at page load.
+    warm() { ensureBridge().catch(() => {}); },
   };
 })();
