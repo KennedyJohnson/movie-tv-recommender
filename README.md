@@ -1,12 +1,10 @@
-# Movie & TV Recommender
+# Movie Recommender
 
-Rate a few movies or TV shows and get a ranked list of what to watch next.
+Rate a few movies and get a ranked list of what to watch next.
 
 **Live demo:** https://kennedyjohnson.github.io/movie-tv-recommender/
 
-[![Rating five movies and getting a ranked list of recommendations](media/demo.gif)](https://kennedyjohnson.github.io/movie-tv-recommender/)
-
-Full-quality video: [media/demo.mp4](media/demo.mp4). This project builds on my senior capstone, DSCI 4093 ([code and notebooks](capstone/), [presentation slides](https://kennedyjohnson.github.io/DSCI%204093%20Presentation.pdf)), which compared eight recommender algorithms on MovieLens.
+This project builds on my senior capstone, DSCI 4093 ([code and notebooks](capstone/), [presentation slides](https://kennedyjohnson.github.io/DSCI%204093%20Presentation.pdf)), which compared eight recommender algorithms on MovieLens.
 
 ## Results
 
@@ -32,8 +30,7 @@ Raw numbers: [results/results.json](results/results.json).
 
 - **Training** ([recsys/models.py](recsys/models.py)): every model in the table is implemented from scratch in numpy/numba. Settings were tuned on a validation split, never the test set ([scripts/tune.py](scripts/tune.py)).
 - **In the browser:** EASE is pruned to 200 weights per movie and split into small static shards. A visitor's scores are the sum of the weight rows for movies they liked, so there's no retraining and no backend ([docs/recommender.js](docs/recommender.js)). How those weights are trimmed (per rated movie or per target movie, and how much popularity debias) is chosen on held-out ratings during the export ([scripts/export_model.py](scripts/export_model.py)). Each pick says "Because you liked X", and that attribution is exact.
-- **TV:** MovieLens has no TV, so show-to-show picks come from TMDB's recommendation lists ([docs/tv.js](docs/tv.js)), and movie↔show links come from TF-IDF similarity over TMDB metadata, weighted toward popular titles ([scripts/build_bridge.py](scripts/build_bridge.py)). [docs/hybrid.js](docs/hybrid.js) blends all three into one list.
-- **Refresh:** a monthly GitHub Action retrains when GroupLens publishes new data and rebuilds the TV catalog.
+- **Refresh:** a monthly GitHub Action retrains when GroupLens publishes new data.
 
 ## Run it locally
 
@@ -46,10 +43,18 @@ python scripts/evaluate.py                            # model comparison -> resu
 TMDB_API_KEY=... python scripts/fetch_posters.py      # poster paths from TMDB (free key)
 python scripts/export_model.py ease                   # train + export -> artifacts/
 python scripts/export_static.py                       # artifacts -> docs/data/
-TMDB_API_KEY=... python scripts/fetch_tv.py           # TV catalog -> docs/data/tv.json
-TMDB_API_KEY=... python scripts/build_bridge.py       # movie<->TV links -> docs/data/bridge.bin
 
 python -m http.server 5500 -d docs                    # site at http://localhost:5500
+```
+
+## Checks
+
+```bash
+.venv/bin/python -m unittest discover -s tests        # pruning and EASE export format
+.venv/bin/python -m py_compile scripts/*.py recsys/*.py
+python3 scripts/check_docs.py                         # README table matches results/results.json
+node --check docs/*.js
+mobile-check docs                                     # 375px screenshots, no sideways scroll
 ```
 
 ## Methods and sources
@@ -71,6 +76,8 @@ Uses the [MovieLens](https://grouplens.org/datasets/movielens/) dataset from Gro
 
 > F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. *ACM Transactions on Interactive Intelligent Systems (TiiS)* 5, 4, Article 19 (December 2015), 19 pages. https://doi.org/10.1145/2827872
 
-Movie and TV posters, and TV show data, are provided by [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but is not endorsed or certified by TMDB.
+## About and credits
+
+Posters are hotlinked from [TMDB](https://www.themoviedb.org/). This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 
 <img src="docs/tmdb-logo.svg" alt="TMDB logo" height="14">

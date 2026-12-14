@@ -107,6 +107,8 @@ th { font-family: var(--stub); font-weight: 600; color: var(--muted); font-size:
 .title a:hover { color: var(--accent); text-decoration: underline; }
 .byline { font-family: var(--display); font-style: italic; font-size: 14px; color: var(--accent); }
 
+.foot h2 { font-family: var(--display); font-size: 17px; margin: 0 0 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .08em; }
+
 @media (max-width: 480px) {
   h1 { font-size: 16px; letter-spacing: .04em; }
   .tab { padding: 8px 6px; font-size: 11px; letter-spacing: .02em; }
@@ -123,21 +125,8 @@ th { font-family: var(--stub); font-weight: 600; color: var(--muted); font-size:
 /* Search with no matches */
 .empty { grid-column: 1 / -1; color: var(--muted, #888); padding: 24px 0; text-align: center; }
 
-.mode-switch { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); margin-right: auto; }
-.mode-btn { background: none; border: 0; color: var(--muted); padding: 5px 12px; font-family: var(--stub); text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
-.mode-btn.active { color: var(--accent-text); background: var(--accent); }
 @media (max-width: 600px) {
   .top-inner { flex-wrap: wrap; height: auto; padding-block: 8px; row-gap: 6px; }
-  .mode-btn { padding: 4px 10px; font-size: 13px; }
 }
 
-/* FILM / TV badge on each poster */
-.poster-wrap { position: relative; }
-.kind-badge {
-  position: absolute; top: 6px; right: 6px; padding: 2px 6px;
-  font-family: var(--stub); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-  border: 1px solid currentColor; background: rgb(0 0 0 / 0.72); pointer-events: none;
-}
-.kind-badge.movie { color: #f2e8d5; }
-.kind-badge.tv { color: #5fd3e8; }
 .ranked .rank { z-index: 1; }
