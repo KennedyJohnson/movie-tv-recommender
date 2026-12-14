@@ -2,7 +2,7 @@
 # requirements.lock.txt is the full resolved environment (including transitives) for reference.
 # training + evaluation
 numpy==2.5.4
-pandas==3.1.0
+pandas==3.1.2
 pyarrow==26.0.0
 scipy==1.18.1
 numba==0.68.1
