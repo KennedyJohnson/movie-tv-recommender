@@ -4,6 +4,7 @@ Rate movies and TV shows → ranked recs. The movie EASE model runs fully in the
 
 ## Commands
 - Setup: `cd ~/Documents/Github/movie-tv-recommender && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
+- Checks (also CI): `cd ~/Documents/Github/movie-tv-recommender && bash scripts/check.sh` — py_compile, unit tests, committed-data validation, JS syntax and README/results check.
 - Tests: `.venv/bin/python -m unittest discover -s tests` (stdlib `unittest`, pytest not installed; includes the schema checks with good + corrupt fixtures). Check a committed export without data: `.venv/bin/python -m recsys.validate docs/data` (CI runs it; the input checks need `data/` and run in the refresh).
 - Quick check: `.venv/bin/python -m py_compile scripts/*.py recsys/*.py`
 - Preview: `cd ~/Documents/Github/movie-tv-recommender && python3 -m http.server 8000 -d docs` → rate a few movies or shows, open For you.
@@ -21,12 +22,7 @@ Rate movies and TV shows → ranked recs. The movie EASE model runs fully in the
 - Any change to a `docs/*.js` or `docs/style.css` → bump its `?v=N` in `docs/index.html`.
 - Model params live in `scripts/evaluate.py` `MODELS`; README results table ← `results/results.json` (`python scripts/check_docs.py` fails on drift; CI runs it).
 
-## Site files
-- `docs/recommender.js` EASE model plus the movie catalog helpers, `docs/tv.js` TV content-similarity scoring, `docs/hybrid.js` blends and mixes movies + TV, `docs/app.js` UI.
-- `scripts/fetch_tv.py` builds `docs/data/tv.json` and `data/tv_meta.json` from the TVmaze show index plus cached cast/crew credits (`data/tvmaze_credits.json`); `scripts/fetch_wiki.py` builds `data/wiki_meta.json` from Wikidata/Wikipedia (cache `data/wiki_cache.json`); `scripts/build_bridge.py` writes `docs/data/tv_similar.bin` (show↔show) and `docs/data/bridge.bin` (movie↔TV) from MovieLens (incl. tag genome) + TVmaze + Wikipedia/Wikidata metadata.
-- Ratings live in localStorage keys `ratings` and `tvRatings` (`{id: stars}` each).
-
-Done when: page loads, the All / Movies / TV switch works, recs appear after rating movies or shows, `mobile-check` passes at 375px.
+Done when: `bash scripts/check.sh` passes, the page loads, the All / Movies / TV switch works, recs appear after rating movies or shows, and `mobile-check` passes at 375px.
 
 ## When a check fails (source schema change, broken export)
 - **Nothing half-updated is live.** `scripts/export_static.py` writes `docs/data.new/`, runs `recsys.validate.check_static()` and only then swaps entries into `docs/data/`. A failed export leaves the last published catalog and shards serving; `export_model.py` validates `artifacts/` before it is used.

@@ -25,12 +25,4 @@ jobs:
         with:
           node-version: "22"
       - run: pip install -r requirements.lock.txt
-      - run: python -m py_compile recsys/*.py scripts/*.py
-      - name: Unit tests (model format, schema checks)
-        run: python -m unittest discover -s tests -v
-      - name: Check the committed site data
-        run: python -m recsys.validate docs/data
-      - name: Browser JS syntax
-        run: for f in docs/*.js; do node --check "$f"; done
-      - name: README results table matches results.json
-        run: python scripts/check_docs.py
+      - run: bash scripts/check.sh
