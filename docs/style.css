@@ -174,8 +174,6 @@ th { font-family: var(--stub); font-weight: 700; color: var(--muted); font-size:
 #import-file { margin-top: 4px; color: var(--muted); font-size: 13px; max-width: 100%; }
 .filters { align-items: center; }
 .filters #year-min, .filters #year-max { width: 112px; }
-.filters .check { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--muted); cursor: pointer; user-select: none; }
-.check input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
 .filters #reset { margin-left: auto; color: var(--muted); }
 
 .because {
@@ -232,9 +230,8 @@ th { font-family: var(--stub); font-weight: 700; color: var(--muted); font-size:
   .controls input[type="search"] { flex: 1 1 100%; }
   .controls select { flex: 1 1 0; min-width: 0; }
   .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
-  .filters #rec-genre, .filters #discovery { grid-column: 1 / -1; }
+  .filters #rec-genre { grid-column: 1 / -1; }
   .filters #year-min, .filters #year-max { width: 100%; min-width: 0; }
-  .filters .check { grid-column: 1 / -1; }
   .filters #reset { grid-column: 1 / -1; margin-left: 0; justify-self: start; }
   .credit { flex-direction: column; gap: 8px; padding: 14px; }
   .tmdb-logo { margin-top: 0; }

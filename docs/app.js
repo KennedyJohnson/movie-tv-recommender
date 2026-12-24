@@ -14,12 +14,9 @@ const KINDS = {
   tv: { noun: "show", nouns: "shows", search: "a show",
     lede: "Rate at least <strong>5 TV shows</strong> you've watched. Your movie ratings count too, so you can mix both." },
 };
-// Popularity penalty (gamma) for movie scores: crowd pleasers keep raw EASE scores, balanced
-// dampens blockbusters a little, deep cuts pushes toward the long tail. See docs/recommender.js.
-const DISCOVERY = { crowd: 0, balanced: 0.1, deep: 0.35 };
-const savedDiscovery = localStorage.getItem("discovery");
-let discovery = Object.hasOwn(DISCOVERY, savedDiscovery) ? savedDiscovery : "balanced";
-const discoveryGamma = () => DISCOVERY[discovery];
+// Popularity penalty (gamma) for movie scores; 0.35 pushes picks toward the long tail.
+// See docs/recommender.js.
+const DISCOVERY_GAMMA = 0.35;
 let kind = ["all", "movie", "tv"].includes(localStorage.getItem("kind")) ? localStorage.getItem("kind") : "all";
 const K = () => KINDS[kind];
 const plural = (n) => (n === 1 ? K().noun : K().nouns);
@@ -35,7 +32,6 @@ let ratings = store.load(); // { movie: {id: stars}, tv: {id: stars} }
 const ratingOf = (item) => ratings[item.type][item.id];
 const isRated = (item) => item.id in ratings[item.type];
 const ratedCount = () => Object.keys(ratings.movie).length + Object.keys(ratings.tv).length;
-let offset = 0;
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -142,9 +138,9 @@ function recCard(item, i) {
 // Random mode shuffles the 3,000 most-rated titles of a kind, so the picks are varied but still
 // ones people have seen. "All" shuffles 2,000 of each, so movies and shows are evenly mixed.
 const RANDOM_POOL = 3000, RANDOM_EACH = 2000;
-let pool;
-async function loadRateGrid(reset) {
-  if (reset) { offset = 0; pool = null; $("rate-grid").replaceChildren(); }
+let pool, cursor = 0;
+async function loadRateGrid(reset, want = 40) {
+  if (reset) { cursor = 0; pool = null; $("rate-grid").replaceChildren(); }
   if (!pool) {
     const random = $("sort").value === "random", genre = $("genre-filter").value;
     pool = !random ? await Hybrid.popular(Infinity, genre, kind)
@@ -152,10 +148,20 @@ async function loadRateGrid(reset) {
       : [...await Hybrid.popular(RANDOM_EACH, genre, "movie"), ...await Hybrid.popular(RANDOM_EACH, genre, "tv")];
     if (random) for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   }
-  const items = pool.slice(offset, offset + 40);
-  offset += items.length;
-  $("rate-grid").append(...items.map((item) => rateCard(item)));
-  $("more").hidden = items.length < 40;
+  let added = 0;
+  while (cursor < pool.length && added < want) {
+    const item = pool[cursor++];
+    if (isRated(item)) continue;
+    let card;
+    card = rateCard(item, () => {
+      card.remove();
+      if (!$("view-ratings").hidden) loadRated().catch(console.error);
+      loadRateGrid(false, 1).catch(console.error);
+    });
+    $("rate-grid").append(card);
+    added++;
+  }
+  $("more").hidden = cursor >= pool.length;
 }
 
 let searchTimer;
@@ -165,10 +171,20 @@ function onSearch() {
   searchTimer = setTimeout(async () => {
     try {
       if (q.length < 2) return await loadRateGrid(true);
-      const items = await Hybrid.search(q, 24, kind);
+      const found = await Hybrid.search(q, 48, kind);
+      const items = found.filter((m) => !isRated(m)).slice(0, 24);
       if ($("search").value.trim() !== q) return; // the user kept typing
-      $("rate-grid").replaceChildren(...(items.length ? items.map((item) => rateCard(item))
-        : [el("p", { class: "empty" }, `No ${K().nouns} match “${q}”. Try another title.`)]));
+      const cards = items.map((item) => {
+        let card;
+        card = rateCard(item, () => {
+          card.remove();
+          if (!$("view-ratings").hidden) loadRated().catch(console.error);
+          if (!$("rate-grid").children.length) onSearch();
+        });
+        return card;
+      });
+      $("rate-grid").replaceChildren(...(cards.length ? cards
+        : [el("p", { class: "empty" }, `No unrated ${K().nouns} match “${q}”. Try another title.`)]));
       $("more").hidden = true;
     } catch (err) {
       console.error(err);
@@ -207,7 +223,7 @@ async function loadRecs() {
   $("recs-empty").hidden = true;
   $("recs-status").hidden = false;
   $("recs-status").textContent = `Finding ${K().nouns} for you…`;
-  const all = await Hybrid.recommend(ratings, discoveryGamma());
+  const all = await Hybrid.recommend(ratings, DISCOVERY_GAMMA);
   if (request !== recsRequest) return;
   ranking = all;
   recsLimit = 40;
@@ -219,17 +235,17 @@ function yearInput(id) {
   return Number.isFinite(v) ? v : null;
 }
 
-// Applies the kind, genre, year range and hide-rated filters to the ranked list, then shows the top of what is left.
+// Applies the kind, genre and year range filters to the ranked list, always hides rated titles,
+// then shows the top of what is left.
 function renderRecs() {
   const n = ratedCount();
   if (n < MIN_RATINGS) return;
   $("recs-empty").hidden = true;
   $("recs-status").hidden = false;
   const genre = $("rec-genre").value, from = yearInput("year-min"), to = yearInput("year-max");
-  const hideRated = $("hide-rated").checked;
   const yearBounded = from != null || to != null;
   const filtered = ranking.filter((m) => (kind === "all" || m.type === kind)
-    && (!hideRated || !isRated(m))
+    && !isRated(m)
     && (!genre || m.genres.includes(genre))
     && (!yearBounded || (m.year != null && (from == null || m.year >= from) && (to == null || m.year <= to))));
   // "All" keeps a steady mix of movies and shows instead of letting one kind crowd out the other
@@ -246,6 +262,20 @@ function renderRecs() {
   $("recs-status").textContent = `Ranked for you, best match first, based on your ${n} ${n === 1 ? "rating" : "ratings"}. ${matches.length.toLocaleString("en-US")} ${matches.length === 1 ? K().noun + " matches" : K().nouns + " match"} your filters.`;
   $("rec-grid").replaceChildren(...shown.map(recCard));
   $("recs-more").hidden = shown.length >= matches.length;
+}
+
+let ratedLoad = 0;
+async function loadRated() {
+  const request = ++ratedLoad;
+  const all = await Hybrid.popular(Infinity, "", "all");
+  if (request !== ratedLoad) return;
+  const items = all.filter((m) => isRated(m) && (kind === "all" || m.type === kind));
+  items.sort((a, b) => ratingOf(b) - ratingOf(a) || a.title.localeCompare(b.title));
+  const n = items.length, total = ratedCount();
+  $("ratings-lede").textContent = n
+    ? `${n} rated ${n === 1 ? K().noun : K().nouns}. Pick a different star to change a rating, or the same star to clear it.`
+    : total ? `No rated ${K().nouns} in this view.` : "No ratings yet. Rate titles on the Rate tab and they will show up here.";
+  $("ratings-grid").replaceChildren(...items.map((item) => rateCard(item, () => loadRated().catch(console.error))));
 }
 
 // --- Ratings import from IMDb or Letterboxd (all parsing happens in the browser) ---
@@ -370,7 +400,8 @@ async function showSimilar(item) {
   similarRated = false;
   $("similar").showModal();
   try {
-    const items = await Hybrid.similar(item, 12, kind, discoveryGamma());
+    const items = (await Hybrid.similar(item, 48, kind, DISCOVERY_GAMMA))
+      .filter((m) => !isRated(m)).slice(0, 12);
     $("similar-grid").replaceChildren(...items.map((m) => rateCard(m, () => { similarRated = true; })));
   } catch (err) {
     console.error(err);
@@ -386,9 +417,12 @@ function show(view) {
   });
   $("view-rate").hidden = view !== "rate";
   $("view-recs").hidden = view !== "recs";
+  $("view-ratings").hidden = view !== "ratings";
   $("view-methods").hidden = view !== "methods";
   $("bar").classList.toggle("off", view !== "rate");
   if (view === "recs") loadRecs().catch(fail);
+  else if (view === "ratings") loadRated().catch(console.error);
+  else if (view === "rate") loadRateGrid(true).catch(console.error);
   history.replaceState(null, "", view === "rate" ? location.pathname : `#${view}`);
   window.scrollTo(0, 0);
 }
@@ -418,7 +452,6 @@ function applyKindText() {
   $("rate-lede").innerHTML = K().lede;
   $("search").placeholder = `Search for ${K().search}…`;
   $("sort").setAttribute("aria-label", `${K().nouns} order`);
-  $("hide-rated-text").textContent = `Hide ${K().nouns} I've rated`;
 }
 
 // The switch filters what you browse and what gets recommended; ratings always count across both.
@@ -430,6 +463,7 @@ async function setKind(next) {
   applyKindText();
   await fillGenres();
   if (!$("view-recs").hidden) { recsLimit = 40; renderRecs(); }
+  else if (!$("view-ratings").hidden) await loadRated();
   await loadRateGrid(true);
 }
 
@@ -440,15 +474,10 @@ $("recs-empty-go").addEventListener("click", () => show("rate"));
 $("more").addEventListener("click", () => loadRateGrid(false).catch(console.error));
 $("search").addEventListener("input", onSearch);
 for (const id of ["genre-filter", "sort"]) $(id).addEventListener("change", () => { $("search").value = ""; loadRateGrid(true).catch(console.error); });
-for (const id of ["rec-genre", "year-min", "year-max", "hide-rated"]) {
+for (const id of ["rec-genre", "year-min", "year-max"]) {
   $(id).addEventListener("input", () => { recsLimit = 40; renderRecs(); });
   $(id).addEventListener("change", () => { recsLimit = 40; renderRecs(); });
 }
-$("discovery").addEventListener("change", () => {
-  discovery = $("discovery").value;
-  try { localStorage.setItem("discovery", discovery); } catch {}
-  if (!$("view-recs").hidden) { recsLimit = 40; loadRecs().catch(fail); }
-});
 $("recs-more").addEventListener("click", () => { recsLimit += 40; renderRecs(); });
 $("import-file").addEventListener("change", (e) => {
   const file = e.target.files[0];
@@ -463,11 +492,10 @@ $("reset").addEventListener("click", () => {
   store.save();
   updateBar();
   show("rate");
-  loadRateGrid(true).catch(console.error);
 });
 $("close-similar").addEventListener("click", () => $("similar").close());
-// A rating made inside the dialog changes the ranking and the hide-rated filter, so refresh the
-// list behind it once the dialog closes (its close event also covers Escape and a backdrop click).
+// A rating made inside the dialog changes the ranking, so refresh the list behind it once the
+// dialog closes (its close event also covers Escape and a backdrop click).
 $("similar").addEventListener("close", () => {
   if (!similarRated) return;
   similarRated = false;
@@ -501,11 +529,10 @@ async function checkFreshness() {
   $("mode-switch").hidden = !tvReady;
   if (!tvReady) kind = "movie";
   applyKindText();
-  $("discovery").value = discovery;
   updateBar();
   await checkFreshness();
   await fillGenres();
-  if (["recs", "methods"].includes(location.hash.slice(1))) show(location.hash.slice(1));
+  if (["recs", "ratings", "methods"].includes(location.hash.slice(1))) show(location.hash.slice(1));
   await loadRateGrid(true);
 })().catch((err) => {
   console.error(err);
