@@ -189,9 +189,14 @@ const Hybrid = (() => {
     // Drop stored ratings whose titles disappeared from a catalog refresh; returns how many were removed.
     async prune(store) {
       await init();
-      const ids = { movie: new Set(movies.map((x) => String(x.id))), tv: new Set(shows.map((x) => String(x.id))) };
+      // Never prune against an empty catalog: a failed fetch returns [] and must not erase ratings.
+      const ids = {
+        movie: movies.length ? new Set(movies.map((x) => String(x.id))) : null,
+        tv: shows.length ? new Set(shows.map((x) => String(x.id))) : null,
+      };
       let removed = 0;
       for (const type of ["movie", "tv"]) {
+        if (!ids[type]) continue;
         for (const id of Object.keys(store[type] || {})) {
           if (!ids[type].has(id)) { delete store[type][id]; removed++; }
         }
