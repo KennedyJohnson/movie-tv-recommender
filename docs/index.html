@@ -7,7 +7,7 @@
   <meta name="description" content="Rate a few movies or TV shows and get personalized recommendations from an EASE model trained on 33M MovieLens ratings plus content-based TV picks from TVmaze data, running in your browser.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bodoni+Moda:ital,wght@0,700;1,400&family=Chivo+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <header class="top">
@@ -53,6 +53,11 @@
     <section id="view-recs" hidden>
       <div class="controls filters">
         <select id="rec-genre" aria-label="Filter recommendations by genre"><option value="">All genres</option></select>
+        <select id="discovery" aria-label="Recommendation style">
+          <option value="balanced">Style: Balanced picks</option>
+          <option value="crowd">Style: Crowd pleasers</option>
+          <option value="deep">Style: Deep cuts</option>
+        </select>
         <input id="year-min" type="number" inputmode="numeric" min="1800" max="2100" placeholder="From year" aria-label="Earliest release year">
         <input id="year-max" type="number" inputmode="numeric" min="1800" max="2100" placeholder="To year" aria-label="Latest release year">
         <label class="check"><input id="hide-rated" type="checkbox" checked> <span id="hide-rated-text">Hide movies I've rated</span></label>
@@ -138,6 +143,11 @@
         added up, movies you've already rated are skipped, and the highest totals are shown. It takes well
         under a millisecond. The site shows
         the 12,087 movies that have at least 100 ratings and a poster on TMDB.</p>
+      <p>Raw totals favour blockbusters, since films with many ratings are co-liked by more people. Each
+        movie's total is therefore scaled by (ratings ÷ the most-rated movie's ratings)<sup>−γ</sup>, the
+        item-side normalization used to reduce popularity bias in linear autoencoders
+        (<a href="https://arxiv.org/abs/2504.05805">Park et al., 2025</a>). The Recommendation style menu sets γ:
+        Crowd pleasers (0, no extra penalty), Balanced (0.1), or Deep cuts (0.35).</p>
 
       <h3>TV shows, and mixing the two</h3>
       <p>MovieLens has no TV ratings, and no dataset used here has the same people rating both movies and
@@ -202,10 +212,10 @@
       <a href="https://github.com/KennedyJohnson/movie-tv-recommender">Source code and model comparison</a></p>
     <p class="small muted" id="updated"></p>
   </footer>
-  <script src="recommender.js?v=8"></script>
+  <script src="recommender.js?v=9"></script>
   <script src="tv.js?v=1"></script>
-  <script src="hybrid.js?v=1"></script>
-  <script src="app.js?v=13"></script>
+  <script src="hybrid.js?v=2"></script>
+  <script src="app.js?v=14"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

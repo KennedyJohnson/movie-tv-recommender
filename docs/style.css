@@ -232,7 +232,7 @@ th { font-family: var(--stub); font-weight: 700; color: var(--muted); font-size:
   .controls input[type="search"] { flex: 1 1 100%; }
   .controls select { flex: 1 1 0; min-width: 0; }
   .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
-  .filters #rec-genre { grid-column: 1 / -1; }
+  .filters #rec-genre, .filters #discovery { grid-column: 1 / -1; }
   .filters #year-min, .filters #year-max { width: 100%; min-width: 0; }
   .filters .check { grid-column: 1 / -1; }
   .filters #reset { grid-column: 1 / -1; margin-left: 0; justify-self: start; }
