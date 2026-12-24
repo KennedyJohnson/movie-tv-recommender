@@ -167,11 +167,6 @@ th { font-family: var(--stub); font-weight: 700; color: var(--muted); font-size:
 .muted { color: var(--muted); }
 .foot .small.muted { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); margin-bottom: 0; }
 
-.import { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
-.import summary { cursor: pointer; color: var(--accent); font-weight: 500; }
-.import p { margin: 8px 0; max-width: 640px; }
-.import code { font-family: var(--stub); font-size: 12px; color: var(--text); background: var(--surface); padding: 1px 4px; }
-#import-file { margin-top: 4px; color: var(--muted); font-size: 13px; max-width: 100%; }
 .filters { align-items: center; }
 .filters #year-min, .filters #year-max { width: 112px; }
 .filters #reset { margin-left: auto; color: var(--muted); }

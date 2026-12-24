@@ -7,7 +7,7 @@
   <meta name="description" content="Rate a few movies or TV shows and get personalized recommendations from an EASE model trained on 33M MovieLens ratings plus content-based TV picks from TVmaze data, running in your browser.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bodoni+Moda:ital,wght@0,700;1,400&family=Chivo+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <header class="top">
@@ -31,16 +31,6 @@
     <section id="view-rate">
       <p id="rate-lede" class="lede">Rate at least <strong>5 movies or TV shows</strong> you've seen. Your ratings on
         either side shape recommendations for both.</p>
-      <details id="import" class="import">
-        <summary>Import ratings from IMDb or Letterboxd</summary>
-        <p><strong>IMDb</strong> (movies and TV): open Your Ratings, choose the ⋯ menu, then Export, and pick the CSV file.
-          Your 1 to 10 ratings are halved, so 7/10 becomes 4 stars. Episode ratings are skipped.</p>
-        <p><strong>Letterboxd</strong> (films): export your data from settings, then pick <code>ratings.csv</code> from the zip.
-          Half-star ratings round to whole stars.</p>
-        <p>The file is read in your browser and never uploaded.</p>
-        <input id="import-file" type="file" accept=".csv,text/csv" aria-label="IMDb or Letterboxd ratings CSV">
-        <p id="import-status" role="status"></p>
-      </details>
       <div class="controls">
         <input id="search" type="search" placeholder="Search for a movie or show…" autocomplete="off" aria-label="Search movies and TV shows">
         <select id="sort" aria-label="Titles order"><option value="random">Random</option><option value="popular">Popular</option></select>
@@ -214,7 +204,7 @@
   <script src="recommender.js?v=9"></script>
   <script src="tv.js?v=1"></script>
   <script src="hybrid.js?v=2"></script>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
