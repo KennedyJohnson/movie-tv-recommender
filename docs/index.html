@@ -54,7 +54,7 @@
         <p class="empty-note">Rate movies and TV shows you've seen on the Rate tab. Four and five star ratings count most.</p>
         <button id="recs-empty-go" class="primary">Rate movies</button>
       </div>
-      <p id="recs-status" class="lede"></p>
+      <p id="recs-status" role="status" aria-live="polite" class="lede"></p>
       <ol id="rec-grid" class="grid ranked"></ol>
       <button id="recs-more" class="ghost" hidden>Show more</button>
     </section>
@@ -96,13 +96,13 @@
           </thead>
           <tbody>
             <tr><td>Popularity baseline</td><td>n/a</td><td>0.122</td><td>0.100</td><td>0.157</td></tr>
-            <tr><td>User + movie bias baseline</td><td>0.856</td><td>0.001</td><td>0.001</td><td>0.002</td></tr>
+            <tr><td>User + movie bias baseline</td><td>0.856</td><td>0.001</td><td>0.000</td><td>0.002</td></tr>
             <tr class="win-rmse"><td>SVDF (Funk SVD)</td><td><strong>0.767</strong></td><td>0.043</td><td>0.031</td><td>0.055</td></tr>
-            <tr><td>PMF</td><td>0.797</td><td>0.037</td><td>0.028</td><td>0.045</td></tr>
+            <tr><td>PMF</td><td>0.796</td><td>0.036</td><td>0.028</td><td>0.045</td></tr>
             <tr><td>Implicit ALS (default settings)</td><td>n/a</td><td>0.227</td><td>0.225</td><td>0.302</td></tr>
             <tr><td>Implicit ALS (tuned)</td><td>n/a</td><td>0.271</td><td>0.255</td><td>0.363</td></tr>
             <tr class="win-rank"><td>EASE (used on this site)</td><td>n/a</td><td><strong>0.306</strong></td><td><strong>0.276</strong></td><td><strong>0.408</strong></td></tr>
-            <tr><td>BPR</td><td>n/a</td><td>0.172</td><td>0.160</td><td>0.221</td></tr>
+            <tr><td>BPR</td><td>n/a</td><td>0.172</td><td>0.160</td><td>0.220</td></tr>
           </tbody>
         </table>
       </div>
@@ -128,11 +128,12 @@
       <p>SVDF remains the right tool when the goal is to predict how many stars someone would give a movie.</p>
 
       <h3>How your recommendations are made</h3>
-      <p>The model was trained offline on all 32 million filtered ratings. When you rate movies, every movie
-        you gave 4 stars or more "votes" for the movies it predicts, using its learned weights. The votes are
-        added up, movies you've already rated are skipped, and the highest totals are shown. It takes well
-        under a millisecond. The site shows
-        the 12,087 movies that have at least 100 ratings and a poster on TMDB.</p>
+      <p>The model was trained offline on all 32 million filtered ratings. Your ratings become signed votes:
+        4 stars counts +1, 5 stars +8, 2 stars −1, 1 star −8, and 3 stars is ignored (the weight is
+        <em>(rating − 3)<sup>3</sup></em>). Every movie you rated "votes" for the movies it predicts, using
+        its learned weights. The votes are added up, movies you've already rated are skipped, and the
+        highest totals are shown. It takes well under a millisecond. The site shows the movies in the
+        published catalog that have at least 100 ratings and a poster on TMDB.</p>
       <p>Raw totals favour blockbusters, since films with many ratings are co-liked by more people. Each
         movie's total is therefore scaled by (ratings ÷ the most-rated movie's ratings)<sup>−0.35</sup>, the
         item-side normalization used to reduce popularity bias in linear autoencoders
@@ -165,7 +166,7 @@
     <button id="go" class="primary">Get recommendations</button>
   </div>
 
-  <dialog id="similar">
+  <dialog id="similar" aria-labelledby="similar-title">
     <div class="dialog-head">
       <h2 id="similar-title"></h2>
       <button class="ghost" id="close-similar" aria-label="Close">✕</button>
@@ -203,8 +204,8 @@
   </footer>
   <script src="recommender.js?v=9"></script>
   <script src="tv.js?v=1"></script>
-  <script src="hybrid.js?v=2"></script>
-  <script src="app.js?v=16"></script>
+  <script src="hybrid.js?v=3"></script>
+  <script src="app.js?v=17"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

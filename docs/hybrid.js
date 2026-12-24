@@ -127,12 +127,12 @@ const Hybrid = (() => {
       const tagged = [...pm.map((x, i) => [x, i / pm.length]), ...pt.map((x, i) => [x, i / pt.length])];
       return tagged.sort((a, b) => a[1] - b[1]).slice(0, n).map(([x]) => x);
     },
-    async search(q, n, kind) {
+    async search(q, n, kind, exclude = null) {
       await init();
       q = q.toLowerCase().trim();
       const pct = new Map();
       for (const list of [movies, shows]) list.forEach((x, i) => pct.set(x, i / list.length));
-      return ofKind(kind).filter((x) => x.title.toLowerCase().includes(q))
+      return ofKind(kind).filter((x) => x.title.toLowerCase().includes(q) && (!exclude || !exclude(x)))
         .sort((a, b) => (!a.title.toLowerCase().startsWith(q)) - (!b.title.toLowerCase().startsWith(q)) || pct.get(a) - pct.get(b))
         .slice(0, n);
     },
@@ -155,7 +155,8 @@ const Hybrid = (() => {
         ...blend(movies, em, shareM, bm, shareT, movies, shows),
         ...blend(shows, et, shareT, bt, shareM, shows, movies),
       ];
-      return all.sort((a, b) => b.score - a.score);
+      // Zero-score rows are just the catalog fallback (e.g. ratings whose id vanished from a TV refresh).
+      return all.filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
     },
     // Target TV share for the All view: your share of liked weight on TV, clamped to 30-70%.
     tvShare(ratings) {
@@ -179,11 +180,23 @@ const Hybrid = (() => {
       }
       return out;
     },
-    async similar(item, n, kind, discovery = 0) {
+    async similar(item, n, kind, discovery = 0, exclude = null) {
       const rated = { [item.type]: { [item.id]: 4 } };
       const ranked = (await this.recommend(rated, discovery)).filter((x) => !(x.type === item.type && x.id === item.id)
-        && (kind === "all" || x.type === kind));
+        && (kind === "all" || x.type === kind) && (!exclude || !exclude(x)));
       return (kind === "all" ? this.mix(ranked, this.tvShare(rated)) : ranked).slice(0, n);
+    },
+    // Drop stored ratings whose titles disappeared from a catalog refresh; returns how many were removed.
+    async prune(store) {
+      await init();
+      const ids = { movie: new Set(movies.map((x) => String(x.id))), tv: new Set(shows.map((x) => String(x.id))) };
+      let removed = 0;
+      for (const type of ["movie", "tv"]) {
+        for (const id of Object.keys(store[type] || {})) {
+          if (!ids[type].has(id)) { delete store[type][id]; removed++; }
+        }
+      }
+      return removed;
     },
     async genres(kind) {
       await init();

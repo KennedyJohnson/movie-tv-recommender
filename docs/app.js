@@ -17,16 +17,31 @@ const KINDS = {
 // Popularity penalty (gamma) for movie scores; 0.35 pushes picks toward the long tail.
 // See docs/recommender.js.
 const DISCOVERY_GAMMA = 0.35;
-let kind = ["all", "movie", "tv"].includes(localStorage.getItem("kind")) ? localStorage.getItem("kind") : "all";
+let kind = (() => {
+  try { const k = localStorage.getItem("kind"); return ["all", "movie", "tv"].includes(k) ? k : "all"; }
+  catch { return "all"; }
+})();
 const K = () => KINDS[kind];
 const plural = (n) => (n === 1 ? K().noun : K().nouns);
 
+let storageWarned = false;
+function warnStorage() {
+  if (storageWarned) return;
+  storageWarned = true;
+  const b = document.createElement("div");
+  b.className = "stale-banner";
+  b.textContent = "Heads up: your browser isn't letting this page save data (storage is blocked or full), so ratings will be lost when you reload.";
+  document.body.prepend(b);
+}
 const store = {
   load() {
     const get = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
     return { movie: get(KEYS.movie), tv: get(KEYS.tv) };
   },
-  save() { try { for (const t in KEYS) localStorage.setItem(KEYS[t], JSON.stringify(ratings[t])); } catch {} },
+  save() {
+    try { for (const t in KEYS) localStorage.setItem(KEYS[t], JSON.stringify(ratings[t])); return true; }
+    catch { warnStorage(); return false; }
+  },
 };
 let ratings = store.load(); // { movie: {id: stars}, tv: {id: stars} }
 const ratingOf = (item) => ratings[item.type][item.id];
@@ -171,8 +186,8 @@ function onSearch() {
   searchTimer = setTimeout(async () => {
     try {
       if (q.length < 2) return await loadRateGrid(true);
-      const found = await Hybrid.search(q, 48, kind);
-      const items = found.filter((m) => !isRated(m)).slice(0, 24);
+      const found = await Hybrid.search(q, 96, kind, isRated);
+      const items = found.slice(0, 24);
       if ($("search").value.trim() !== q) return; // the user kept typing
       const cards = items.map((item) => {
         let card;
@@ -285,9 +300,9 @@ async function showSimilar(item) {
   similarRated = false;
   $("similar").showModal();
   try {
-    const items = (await Hybrid.similar(item, 48, kind, DISCOVERY_GAMMA))
-      .filter((m) => !isRated(m)).slice(0, 12);
-    $("similar-grid").replaceChildren(...items.map((m) => rateCard(m, () => { similarRated = true; })));
+    const items = (await Hybrid.similar(item, 12, kind, DISCOVERY_GAMMA, isRated));
+    $("similar-grid").replaceChildren(...(items.length ? items.map((m) => rateCard(m, () => { similarRated = true; }))
+      : [el("p", { class: "empty" }, `No unrated ${K().nouns} similar to this one yet.`)]));
   } catch (err) {
     console.error(err);
     $("similar-grid").replaceChildren(el("p", { class: "lede" }, `Couldn't load similar ${K().nouns}. Try again.`));
@@ -406,6 +421,7 @@ async function checkFreshness() {
   $("mode-switch").hidden = !tvReady;
   if (!tvReady) kind = "movie";
   applyKindText();
+  if (await Hybrid.prune(ratings)) store.save();
   updateBar();
   await checkFreshness();
   await fillGenres();

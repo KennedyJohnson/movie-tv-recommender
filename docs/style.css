@@ -2,7 +2,7 @@
 :root {
   color-scheme: dark;
   --bg: #1a0f0d; --surface: #241512; --text: #f1e4c8; --muted: #b39b7c; --border: #4a2e24;
-  --accent: #d39a4a; --accent-text: #1a0f0d; --star: #e6b35a; --star-off: #6b4638; --shadow: none;
+  --accent: #d39a4a; --accent-text: #1a0f0d; --star: #e6b35a; --star-off: #a07e68; --shadow: none;
   --display: "Bodoni Moda", Didot, Georgia, serif; --stub: "Chivo Mono", ui-monospace, monospace;
 }
 
@@ -245,6 +245,6 @@ th { font-family: var(--stub); font-weight: 700; color: var(--muted); font-size:
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .meta { padding: 8px 9px 9px; gap: 4px; }
   .title { font-size: 14px; }
-  .stars button { font-size: 19px; padding: 4px 3px; }
+  .stars button { font-size: 20px; padding: 8px 4px; }
   .link { font-size: 12.5px; }
 }
