@@ -29,21 +29,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+      - run: pip install -r requirements.lock.txt
+      # The runner's system curl does not trust GroupLens' current TLS chain; requests uses certifi.
       - name: Has MovieLens changed?
         id: check
         run: |
-          modified=$(curl -sfI https://files.grouplens.org/datasets/movielens/ml-latest.zip | grep -i '^last-modified:' | cut -d' ' -f2- | tr -d '\r')
+          modified=$(python -c "import requests; r = requests.head('https://files.grouplens.org/datasets/movielens/ml-latest.zip', timeout=30, allow_redirects=True); r.raise_for_status(); print(r.headers['Last-Modified'].strip())")
           [ -n "$modified" ] || { echo "::error::couldn't reach GroupLens"; exit 1; }
           echo "modified=$modified" >> "$GITHUB_OUTPUT"
           if [ "$modified" != "$(cat docs/data/source_modified.txt 2>/dev/null)" ] || [ "${{ inputs.force }}" = "true" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.15"
-          cache: pip
-      - run: pip install -r requirements.lock.txt
       - name: Cache TMDB poster lookups
         if: steps.check.outputs.run == 'true'
         uses: actions/cache@v6
