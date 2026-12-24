@@ -278,121 +278,6 @@ async function loadRated() {
   $("ratings-grid").replaceChildren(...items.map((item) => rateCard(item, () => loadRated().catch(console.error))));
 }
 
-// --- Ratings import from IMDb or Letterboxd (all parsing happens in the browser) ---
-
-// RFC 4180 CSV parser: quoted fields may contain commas, doubled quotes and line breaks.
-function parseCSV(text) {
-  const rows = [];
-  let row = [], field = "", quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") { row.push(field); field = ""; }
-    else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field); rows.push(row); row = []; field = "";
-    } else field += c;
-  }
-  if (field || row.length) { row.push(field); rows.push(row); }
-  return rows;
-}
-
-// Titles compare case, accent and punctuation insensitively; "Matrix, The" matches "The Matrix".
-function normTitle(s) {
-  return s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/^(.*), (the|a|an)$/, "$2 $1")
-    .replace(/[^a-z0-9]/g, "");
-}
-
-// Letterboxd ratings.csv: Name, Year, Rating (0.5 to 5). Films only, matched by title and year.
-async function letterboxdMatcher() {
-  const byKey = new Map(), byTitle = new Map();
-  for (const m of await Rec.catalog()) {
-    const t = normTitle(m.title), key = `${t}|${m.year}`;
-    if (!byKey.has(key) || byKey.get(key).n < m.n) byKey.set(key, m); // keep the most-rated copy on a collision
-    byTitle.set(t, [...(byTitle.get(t) || []), m]);
-  }
-  return (title, year) => {
-    const t = normTitle(title);
-    let movie = byKey.get(`${t}|${year}`);
-    if (!movie && !year && (byTitle.get(t) || []).length === 1) movie = byTitle.get(t)[0]; // no year: accept a unique title
-    return movie && { type: "movie", item: movie };
-  };
-}
-
-// IMDb ratings export: Const (tt id), Your Rating (1 to 10), Title Type. Movies and shows, matched exactly by IMDb id.
-async function imdbMatcher() {
-  const byId = new Map();
-  for (const m of await Rec.catalog()) if (m.imdb) byId.set(m.imdb, { type: "movie", item: m });
-  for (const s of await TV.catalog().catch(() => [])) if (s.imdb && !byId.has(s.imdb)) byId.set(s.imdb, { type: "tv", item: s });
-  return (id) => byId.get(id.trim());
-}
-
-const FORMATS = {
-  imdb: { noun: "titles", toStars: (r) => r / 2 }, // 1 to 10 becomes 0.5 to 5, so 7/10 rounds to 4 stars (a like)
-  letterboxd: { noun: "films", toStars: (r) => r }, // already 0.5 to 5 in half steps
-};
-
-async function importRatings(file) {
-  const status = $("import-status");
-  status.textContent = "Reading the file…";
-  const rows = parseCSV((await file.text()).replace(/^\uFEFF/, "")).filter((r) => r.some((c) => c.trim()));
-  const [header = [], ...body] = rows;
-  const col = (h) => header.indexOf(h);
-
-  let format, match;
-  if (col("Const") >= 0) {
-    if (col("Your Rating") < 0) throw new Error("This looks like an IMDb list or watchlist. Export your Ratings page instead (it has a “Your Rating” column).");
-    format = "imdb";
-    const m = await imdbMatcher(), typeCol = col("Title Type");
-    match = (row) => (/episode/i.test(row[typeCol] || "") ? "episode" : m(row[col("Const")] || ""));
-  } else if (col("Name") >= 0 && col("Rating") >= 0) {
-    format = "letterboxd";
-    const m = await letterboxdMatcher();
-    match = (row) => m(row[col("Name")] || "", (row[col("Year")] || "").trim());
-  } else {
-    throw new Error("This doesn't look like an IMDb ratings export or a Letterboxd ratings.csv file.");
-  }
-  const ratingCol = col(format === "imdb" ? "Your Rating" : "Rating");
-  const titleOf = (row) => {
-    const title = row[col(format === "imdb" ? "Title" : "Name")] || row[col("Const")] || "", year = (row[col("Year")] || "").trim();
-    return year ? `${title} (${year})` : title;
-  };
-
-  let added = 0, updated = 0, same = 0, unrated = 0, episodes = 0;
-  const kinds = { movie: 0, tv: 0 }, unmatched = [];
-  for (const row of body) {
-    const stars = FORMATS[format].toStars(parseFloat(row[ratingCol]));
-    if (!(stars >= 0.5)) { unrated++; continue; } // logged or watched without a rating
-    const hit = match(row);
-    if (hit === "episode") { episodes++; continue; } // ratings are per show here, not per episode
-    if (!hit) { unmatched.push(titleOf(row)); continue; }
-    const value = Math.min(5, Math.max(1, Math.round(stars))); // whole stars, 1 to 5
-    const stored = ratings[hit.type];
-    if (!(hit.item.id in stored)) added++;
-    else if (stored[hit.item.id] !== value) updated++;
-    else same++;
-    stored[hit.item.id] = value; // the imported rating replaces any rating already set here
-    kinds[hit.type]++;
-  }
-  store.save();
-  updateBar();
-  loadRateGrid(true).catch(console.error);
-
-  const matched = added + updated + same;
-  const split = format === "imdb" ? ` (${kinds.movie} ${kinds.movie === 1 ? "movie" : "movies"}, ${kinds.tv} ${kinds.tv === 1 ? "show" : "shows"})` : "";
-  const sample = unmatched.slice(0, 8).join("; ");
-  status.textContent = `${format === "imdb" ? "IMDb" : "Letterboxd"}: matched ${matched} of ${matched + unmatched.length} rated ${FORMATS[format].noun}${split}; `
-    + `${added} new, ${updated} updated, ${same} unchanged. `
-    + `Not in this catalog: ${unmatched.length}${unmatched.length ? ` (${sample}${unmatched.length > 8 ? "; …" : ""})` : ""}.`
-    + (episodes ? ` ${episodes} episode ${episodes === 1 ? "rating was" : "ratings were"} skipped.` : "")
-    + (unrated ? ` ${unrated} ${unrated === 1 ? "entry" : "entries"} without a rating ${unrated === 1 ? "was" : "were"} skipped.` : "");
-}
-
 let similarRated = false;
 async function showSimilar(item) {
   $("similar-title").textContent = `Because you're looking at ${item.title}`;
@@ -479,14 +364,6 @@ for (const id of ["rec-genre", "year-min", "year-max"]) {
   $(id).addEventListener("change", () => { recsLimit = 40; renderRecs(); });
 }
 $("recs-more").addEventListener("click", () => { recsLimit += 40; renderRecs(); });
-$("import-file").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  importRatings(file).catch((err) => {
-    console.error(err);
-    $("import-status").textContent = err.message || "Could not read that file.";
-  }).finally(() => { e.target.value = ""; }); // lets the same file be chosen again
-});
 $("reset").addEventListener("click", () => {
   ratings = { movie: {}, tv: {} };
   store.save();
