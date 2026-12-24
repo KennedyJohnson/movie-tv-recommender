@@ -7,7 +7,7 @@
   <meta name="description" content="Rate a few movies or TV shows and get personalized recommendations from an EASE model trained on 33M MovieLens ratings plus content-based TV picks from TVmaze data, running in your browser.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Bodoni+Moda:ital,wght@0,700;1,400&family=Chivo+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <header class="top">
@@ -20,7 +20,8 @@
       </div>
       <nav>
         <button class="tab active" data-view="rate" aria-current="page">Rate</button>
-        <button class="tab" data-view="recs">For you <span id="rated-count" class="pill">0</span></button>
+        <button class="tab" data-view="recs">For you</button>
+        <button class="tab" data-view="ratings">Your ratings <span id="rated-count" class="pill">0</span></button>
         <button class="tab" data-view="methods">Methods</button>
       </nav>
     </div>
@@ -45,7 +46,7 @@
         <select id="sort" aria-label="Titles order"><option value="random">Random</option><option value="popular">Popular</option></select>
         <select id="genre-filter" aria-label="Filter by genre"><option value="">All genres</option></select>
       </div>
-      <p class="hint">Pick a star to rate. Pick it again to clear.</p>
+      <p class="hint">Pick a star to rate. Rated titles move to Your ratings.</p>
       <div id="rate-grid" class="grid"></div>
       <button id="more" class="ghost">Show more</button>
     </section>
@@ -53,14 +54,8 @@
     <section id="view-recs" hidden>
       <div class="controls filters">
         <select id="rec-genre" aria-label="Filter recommendations by genre"><option value="">All genres</option></select>
-        <select id="discovery" aria-label="Recommendation style">
-          <option value="balanced">Style: Balanced picks</option>
-          <option value="crowd">Style: Crowd pleasers</option>
-          <option value="deep">Style: Deep cuts</option>
-        </select>
         <input id="year-min" type="number" inputmode="numeric" min="1800" max="2100" placeholder="From year" aria-label="Earliest release year">
         <input id="year-max" type="number" inputmode="numeric" min="1800" max="2100" placeholder="To year" aria-label="Latest release year">
-        <label class="check"><input id="hide-rated" type="checkbox" checked> <span id="hide-rated-text">Hide movies I've rated</span></label>
         <button id="reset" class="ghost">Clear my ratings</button>
       </div>
       <div id="recs-empty" class="empty-state" hidden>
@@ -72,6 +67,11 @@
       <p id="recs-status" class="lede"></p>
       <ol id="rec-grid" class="grid ranked"></ol>
       <button id="recs-more" class="ghost" hidden>Show more</button>
+    </section>
+
+    <section id="view-ratings" hidden>
+      <p id="ratings-lede" class="lede"></p>
+      <div id="ratings-grid" class="grid"></div>
     </section>
 
     <section id="view-methods" class="prose" hidden>
@@ -144,10 +144,9 @@
         under a millisecond. The site shows
         the 12,087 movies that have at least 100 ratings and a poster on TMDB.</p>
       <p>Raw totals favour blockbusters, since films with many ratings are co-liked by more people. Each
-        movie's total is therefore scaled by (ratings ÷ the most-rated movie's ratings)<sup>−γ</sup>, the
+        movie's total is therefore scaled by (ratings ÷ the most-rated movie's ratings)<sup>−0.35</sup>, the
         item-side normalization used to reduce popularity bias in linear autoencoders
-        (<a href="https://arxiv.org/abs/2504.05805">Park et al., 2025</a>). The Recommendation style menu sets γ:
-        Crowd pleasers (0, no extra penalty), Balanced (0.1), or Deep cuts (0.35).</p>
+        (<a href="https://arxiv.org/abs/2504.05805">Park et al., 2025</a>).</p>
 
       <h3>TV shows, and mixing the two</h3>
       <p>MovieLens has no TV ratings, and no dataset used here has the same people rating both movies and
@@ -215,7 +214,7 @@
   <script src="recommender.js?v=9"></script>
   <script src="tv.js?v=1"></script>
   <script src="hybrid.js?v=2"></script>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "3d8de94c97044ab3a52df3918fc58f61"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
