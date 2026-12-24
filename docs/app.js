@@ -14,6 +14,12 @@ const KINDS = {
   tv: { noun: "show", nouns: "shows", search: "a show",
     lede: "Rate at least <strong>5 TV shows</strong> you've watched. Your movie ratings count too, so you can mix both." },
 };
+// Popularity penalty (gamma) for movie scores: crowd pleasers keep raw EASE scores, balanced
+// dampens blockbusters a little, deep cuts pushes toward the long tail. See docs/recommender.js.
+const DISCOVERY = { crowd: 0, balanced: 0.1, deep: 0.35 };
+const savedDiscovery = localStorage.getItem("discovery");
+let discovery = Object.hasOwn(DISCOVERY, savedDiscovery) ? savedDiscovery : "balanced";
+const discoveryGamma = () => DISCOVERY[discovery];
 let kind = ["all", "movie", "tv"].includes(localStorage.getItem("kind")) ? localStorage.getItem("kind") : "all";
 const K = () => KINDS[kind];
 const plural = (n) => (n === 1 ? K().noun : K().nouns);
@@ -201,7 +207,7 @@ async function loadRecs() {
   $("recs-empty").hidden = true;
   $("recs-status").hidden = false;
   $("recs-status").textContent = `Finding ${K().nouns} for you…`;
-  const all = await Hybrid.recommend(ratings);
+  const all = await Hybrid.recommend(ratings, discoveryGamma());
   if (request !== recsRequest) return;
   ranking = all;
   recsLimit = 40;
@@ -364,7 +370,7 @@ async function showSimilar(item) {
   similarRated = false;
   $("similar").showModal();
   try {
-    const items = await Hybrid.similar(item, 12, kind);
+    const items = await Hybrid.similar(item, 12, kind, discoveryGamma());
     $("similar-grid").replaceChildren(...items.map((m) => rateCard(m, () => { similarRated = true; })));
   } catch (err) {
     console.error(err);
@@ -438,6 +444,11 @@ for (const id of ["rec-genre", "year-min", "year-max", "hide-rated"]) {
   $(id).addEventListener("input", () => { recsLimit = 40; renderRecs(); });
   $(id).addEventListener("change", () => { recsLimit = 40; renderRecs(); });
 }
+$("discovery").addEventListener("change", () => {
+  discovery = $("discovery").value;
+  try { localStorage.setItem("discovery", discovery); } catch {}
+  if (!$("view-recs").hidden) { recsLimit = 40; loadRecs().catch(fail); }
+});
 $("recs-more").addEventListener("click", () => { recsLimit += 40; renderRecs(); });
 $("import-file").addEventListener("change", (e) => {
   const file = e.target.files[0];
@@ -490,6 +501,7 @@ async function checkFreshness() {
   $("mode-switch").hidden = !tvReady;
   if (!tvReady) kind = "movie";
   applyKindText();
+  $("discovery").value = discovery;
   updateBar();
   await checkFreshness();
   await fillGenres();

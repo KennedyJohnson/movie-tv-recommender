@@ -138,7 +138,8 @@ const Hybrid = (() => {
     },
     // ratings = { movie: {id: stars}, tv: {id: stars} }. Returns every title of both kinds,
     // best first, with `score` and `because`; the caller filters by kind and hides rated ones.
-    async recommend(ratings) {
+    // discovery > 0 is the movie popularity penalty (see Rec.scores).
+    async recommend(ratings, discovery = 0) {
       await init();
       const rm = ratings.movie || {}, rt = ratings.tv || {};
       const liked = Object.values(rm).some((r) => r >= Rec.minRating) || Object.values(rt).some((r) => r >= TV.minRating);
@@ -146,7 +147,7 @@ const Hybrid = (() => {
       const wm = likedWeight(rm), wt = likedWeight(rt);
       const shareM = wm / (wm + wt), shareT = wt / (wm + wt);
       const bridgeLoad = ensureBridge();
-      const [em, et] = await Promise.all([Rec.scores(rm), shows.length ? TV.scores(rt) : null]);
+      const [em, et] = await Promise.all([Rec.scores(rm, discovery), shows.length ? TV.scores(rt) : null]);
       await bridgeLoad;
       const bt = bridge ? bridgeScores(rm, "movie") : null; // movie ratings -> TV
       const bm = bridge ? bridgeScores(rt, "tv") : null;    // TV ratings -> movies
@@ -178,9 +179,9 @@ const Hybrid = (() => {
       }
       return out;
     },
-    async similar(item, n, kind) {
+    async similar(item, n, kind, discovery = 0) {
       const rated = { [item.type]: { [item.id]: 4 } };
-      const ranked = (await this.recommend(rated)).filter((x) => !(x.type === item.type && x.id === item.id)
+      const ranked = (await this.recommend(rated, discovery)).filter((x) => !(x.type === item.type && x.id === item.id)
         && (kind === "all" || x.type === kind));
       return (kind === "all" ? this.mix(ranked, this.tvShare(rated)) : ranked).slice(0, n);
     },
